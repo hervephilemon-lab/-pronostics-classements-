@@ -45,3 +45,9 @@
 .avatar-placeholder{width:100%;height:100%;display:grid;place-items:center;font-size:17px}
 .avatar-camera{position:absolute;right:-3px;bottom:-3px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;background:#f0c66c;color:#18213a;border:2px solid #0b1020;font-size:9px;line-height:1}
 .profile-avatar-upload:hover{transform:translateY(-1px);border-color:#f0c66c}
+
+/* Profile photo trigger button reset */
+.profile-avatar-upload{appearance:none;padding:0;margin:0;font:inherit;line-height:1;border:1px solid #8299f5;background:#364a7b;color:#e5ebff;touch-action:manipulation}
+.profile-avatar-upload:disabled{opacity:.65;cursor:wait}
+.profile-avatar-upload.uploading .avatar-camera{animation:pulse 1s infinite alternate}
+@keyframes pulse{from{opacity:.45}to{opacity:1}}
