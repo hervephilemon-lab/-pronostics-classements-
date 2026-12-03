@@ -48,9 +48,9 @@ async function loadData() {
 
 function renderAuth() {
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><span class="credit-pill">CLASSEMENTS ENTRE ÉTUDIANTS</span></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><span class="credit-pill">DÉFIS ENTRE ÉTUDIANTS</span></header>
     <main>
-      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Rejoins tes camarades et lance des défis entre deux joueurs.</p><div class="demo-note">SUP-5 · LE JEU DES CLASSEMENTS</div></section>
+      <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS</div><h1>Qui relèvera <span>le défi&nbsp;?</span></h1><p>Rejoins tes camarades et lance des défis entre deux joueurs.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
       <section class="panel auth-panel">
         <div class="tabs auth-tabs"><button class="active" data-auth-tab="login">Connexion</button><button data-auth-tab="signup">Créer un compte</button></div>
