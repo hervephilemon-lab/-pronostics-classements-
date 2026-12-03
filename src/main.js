@@ -120,7 +120,6 @@ function render() {
     return;
   }
   if (!user || !profile) { renderAuth(); return; }
-  const subject = subjects.find((s) => s.id === subjectId);
   const isAdmin = ['admin','superadmin'].includes(profile.role);
   const tabs = [['defis','Défis'],['historique','Mes défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
@@ -128,12 +127,11 @@ function render() {
     <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
     <main>
       <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE ÉTUDIANTS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Deux cerveaux (plus ou moins frais), une matière et un objet en jeu. Que le meilleur survive au prochain DS.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
-      <section class="subject-row"><div><div class="section-label">MATIÈRE</div><div class="subject-select-wrap"><select id="subject-select">${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}</option>`).join('')}</select><span>⌄</span></div></div><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
+      <section class="subject-row"><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
-      ${tab==='defis' ? renderChallenges(subject) : tab==='historique' ? renderMyChallenges() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
+      ${tab==='defis' ? renderChallenges() : tab==='historique' ? renderMyChallenges() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
       <footer><span>SUP-5</span><span>Défis entre étudiants · sans points ni argent</span></footer>
     </main>`;
-  $('#subject-select').addEventListener('change', (event) => { subjectId = event.target.value; render(); });
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
   $('#logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; tab = 'defis'; render(); });
   $('#profile-btn').addEventListener('click', editProfile);
@@ -177,21 +175,21 @@ function challengeCard(c, adminMode=false) {
   </article>`;
 }
 
-function renderChallenges(subject) {
-  if (!subject) return '<section class="panel"><div class="empty">Ajoute d’abord une matière depuis l’administration.</div></section>';
-  const open = challenges.filter((c) => c.subject_id === subjectId && ['pending','accepted'].includes(c.status));
+function renderChallenges() {
+  const open = challenges.filter((c) => ['pending','accepted'].includes(c.status));
   const opponents = members.filter((m) => m.id !== user.id);
   return `<section class="content-grid challenge-layout">
-    <div class="panel"><div class="panel-head"><div><div class="section-label">DÉFIS DISPONIBLES</div><h2>${esc(subject.name)}</h2></div><span class="tag">${open.length} défi(s)</span></div>
+    <div class="panel"><div class="panel-head"><div><div class="section-label">DÉFIS EN COURS</div><h2>Toutes les matières</h2></div><span class="tag">${open.length} défi(s)</span></div>
       <div class="challenge-list">${open.length ? open.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi pour l’instant. Les minorants attendent leur heure de gloire ?</div>'}</div>
     </div>
-    <aside class="panel bet-panel"><div class="section-label">LANCER UN DÉFI</div><h2>Défie un camarade</h2><p class="muted">Choisis un adversaire, une question et un objet. Ton adversaire devra miser exactement le même objet pour accepter.</p>
-      ${opponents.length ? `<form id="create-challenge" class="stack-form">
+    <aside class="panel bet-panel"><div class="section-label">LANCER UN DÉFI</div><h2>Défie un camarade</h2><p class="muted">Choisis d’abord la matière, puis ton adversaire, une question et un objet. Ton adversaire devra miser exactement le même objet pour accepter.</p>
+      ${opponents.length && subjects.length ? `<form id="create-challenge" class="stack-form">
+        <label class="form-label">Matière</label><select name="subject_id" required>${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
         <label class="form-label">Ton adversaire</label><div class="opponent-picker">${opponents.map((m, i) => `<label class="opponent-choice"><input type="radio" name="opponent_id" value="${m.id}" ${i === 0 ? 'checked' : ''} required><span class="opponent-choice-avatar">${avatar(m)}</span><span class="opponent-choice-name">${esc(m.username)}</span><span class="opponent-choice-check">✓</span></label>`).join('')}</div>
         <label class="form-label">Le défi</label><input name="title" required minlength="4" maxlength="180" placeholder="Ex. Qui survivra le mieux au prochain DS ?">
         <label class="form-label">Objet misé par chacun</label><input name="stake_item" required minlength="2" maxlength="100" placeholder="Ex. 1 paquet de bonbons (pas les Haribo du prof)">
         <button class="primary-btn block-btn" type="submit">Envoyer le défi</button>
-      </form>` : '<div class="empty">Il faut au moins un autre utilisateur inscrit pour lancer un défi.</div>'}
+      </form>` : subjects.length ? '<div class="empty">Il faut au moins un autre utilisateur inscrit pour lancer un défi.</div>' : '<div class="empty">Ajoute d’abord une matière depuis l’administration.</div>'}
     </aside>
   </section>`;
 }
@@ -253,8 +251,9 @@ async function saveMember(event) {
   const form = event.currentTarget;
   const data = new FormData(form);
   const memberId = form.dataset.saveMember;
-  const username = String(data.get('username') || '').trim();
-  const role = String(data.get('role') || 'user');
+  const username = String(form.querySelector('[name="username"]')?.value || '').trim();
+  const currentMember = members.find((m) => m.id === memberId);
+  const role = String(form.querySelector('[name="role"]')?.value || currentMember?.role || 'user');
   const button = form.querySelector('button[type="submit"]');
   if (username.length < 2 || username.length > 24) return notify('Le pseudo doit contenir entre 2 et 24 caractères.');
   if (role === 'superadmin' && profile.role !== 'superadmin') return notify('Seul le superadministrateur peut attribuer ce rôle.');
@@ -273,7 +272,7 @@ async function createChallenge(event) {
   event.preventDefault();
   const data = new FormData(event.currentTarget);
   const { error } = await supabase.from('challenges').insert({
-    subject_id: subjectId,
+    subject_id: String(data.get('subject_id')),
     challenger_id: user.id,
     opponent_id: String(data.get('opponent_id')),
     title: String(data.get('title')).trim(),
