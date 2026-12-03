@@ -130,7 +130,7 @@ function render() {
       <section class="subject-row"><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
       ${tab==='defis' ? renderChallenges() : tab==='historique' ? renderMyChallenges() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
-      <footer><span>SUP-5</span><span>Défis entre étudiants · sans points ni argent</span></footer>
+      <footer><span>SUP-5</span><span>j’vous baise</span></footer>
     </main>`;
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
   $('#logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; tab = 'defis'; render(); });
