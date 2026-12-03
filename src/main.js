@@ -57,7 +57,7 @@ function renderAuth() {
         <div class="tabs auth-tabs"><button class="active" data-auth-tab="login">Connexion</button><button data-auth-tab="signup">Créer un compte</button></div>
         <form id="auth-form">
           <div id="username-field" class="field hidden"><label for="username">Ton pseudo</label><input id="username" minlength="2" maxlength="24" placeholder="Ex. Camille" autocomplete="nickname"></div>
-          <div id="class-answer-field" class="field hidden"><label for="class-answer">Question pour vérifier que tu es dans la classe : comment s’appelle notre professeur de maths ?</label><input id="class-answer" type="text" autocomplete="off" placeholder="Ta réponse"></div>
+          <div id="class-answer-field" class="field hidden"><label for="class-answer">Pour vérifier que tu es dans la classe : quel est le nom de famille de notre prof de maths ? Écris uniquement son nom de famille (sans « M. »).</label><input id="class-answer" type="text" autocomplete="off" placeholder="Ta réponse"></div>
           <div class="field"><label for="email">Adresse e-mail</label><input id="email" type="email" required autocomplete="email" placeholder="toi@exemple.fr"></div>
           <div class="field"><label for="password">Mot de passe</label><input id="password" type="password" minlength="6" required autocomplete="current-password" placeholder="6 caractères minimum"></div>
           <button class="primary-btn block-btn" type="submit">Se connecter</button>
