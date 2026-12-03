@@ -50,7 +50,7 @@ function renderAuth() {
   $('#app').innerHTML = `
     <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><span class="credit-pill">CLASSEMENTS ENTRE ÉTUDIANTS</span></header>
     <main>
-      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Rejoins tes camarades et pronostique sur les classements.</p><div class="demo-note">SUP-5 · LE JEU DES CLASSEMENTS</div></section>
+      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Rejoins tes camarades et lance des défis entre deux joueurs.</p><div class="demo-note">SUP-5 · LE JEU DES CLASSEMENTS</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
       <section class="panel auth-panel">
         <div class="tabs auth-tabs"><button class="active" data-auth-tab="login">Connexion</button><button data-auth-tab="signup">Créer un compte</button></div>
@@ -60,7 +60,7 @@ function renderAuth() {
           <div class="field"><label for="password">Mot de passe</label><input id="password" type="password" minlength="6" required autocomplete="current-password" placeholder="6 caractères minimum"></div>
           <button class="primary-btn block-btn" type="submit">Se connecter</button>
         </form>
-        <p class="muted center">Crée ton compte pour rejoindre les pronostics de ta classe.</p>
+        <p class="muted center">Crée ton compte pour défier tes camarades sur une matière.</p>
       </section>
       <footer><span>SUP-5</span><span>Jeu entre étudiants</span></footer>
     </main>`;
@@ -109,8 +109,7 @@ function ensureRealtime() {
   realtimeChannel = supabase.channel('pronostique-classements-live')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => loadData())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'subjects' }, () => loadData())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'participants' }, () => loadData())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'bets' }, () => loadData())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'challenges' }, () => loadData())
     .subscribe();
 }
 
