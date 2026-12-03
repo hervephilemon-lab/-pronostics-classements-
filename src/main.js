@@ -161,6 +161,8 @@ function render() {
 }
 
 function renderPredictions(subject, people) {
+  const activeBets = bets.filter((b) => b.subject_id === subjectId && b.status === 'pending');
+  const currentPot = activeBets.reduce((sum, b) => sum + Number(b.amount), 0);
   if (!subject) return '<section class="panel"><div class="empty">Aucune matière pour le moment.</div></section>';
   return `<section class="content-grid">
     <div class="panel ranking-panel"><div class="panel-head"><div><div class="section-label">LES PARTICIPANTS</div><h2>${esc(subject.name)}</h2></div><span class="tag">${people.length} participant${people.length>1?'s':''}</span></div>
@@ -169,7 +171,7 @@ function renderPredictions(subject, people) {
     </div>
     <aside class="panel bet-panel"><div class="section-label">FAIS TON PRONOSTIC</div><h2>Mise sur ton favori</h2><p class="muted">Les crédits misés rejoignent un pot commun. Après clôture, le pot est partagé entre les pronostics gagnants selon leur mise et la cote enregistrée.</p>
       ${subject.status==='settled' ? '<div class="winner-box">🏆 Ce classement est clôturé.</div>' : people.map((p) => `<div class="bet-option"><div><b>${esc(p.name)}</b><small>Cote : ${Number(p.odds).toFixed(2).replace('.',',')}×</small></div><div class="bet-controls"><input id="stake-${p.id}" type="number" min="1" max="${profile.credits}" step="1" placeholder="Crédits"><button data-bet="${p.id}">Miser</button></div></div>`).join('') || '<div class="empty">Aucun participant disponible.</div>'}
-      <div class="balance-line"><span>Ton solde</span><b>◈ ${credits(profile.credits)}</b></div>
+      <div class="balance-line"><span>Pot commun · ${activeBets.length} pronostic(s)</span><b>◈ ${credits(currentPot)}</b></div><div class="balance-line"><span>Ton solde</span><b>◈ ${credits(profile.credits)}</b></div>
     </aside>
   </section>`;
 }
