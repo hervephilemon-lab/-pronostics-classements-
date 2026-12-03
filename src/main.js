@@ -312,16 +312,21 @@ async function saveMember(event) {
 async function createChallenge(event) {
   event.preventDefault();
   const data = new FormData(event.currentTarget);
-  const { error } = await supabase.from('challenges').insert({
+  const { data: created, error } = await supabase.from('challenges').insert({
     subject_id: String(data.get('subject_id')),
     challenger_id: user.id,
     opponent_id: String(data.get('opponent_id')),
     title: String(data.get('title')).trim(),
     stake_item: String(data.get('stake_item')).trim()
-  });
+  }).select('id').single();
   if (error) return notify(error.message);
+  const { data: mailResult, error: mailError } = await supabase.functions.invoke('send-challenge-email', { body: { challenge_id: created.id } });
   await loadData();
-  notify('Défi envoyé ! À ton adversaire de sortir de sa fiche de révision.');
+  if (mailError || mailResult?.email_sent === false) {
+    notify('Défi envoyé, mais l’e-mail n’a pas pu partir : configure la clé Resend et l’adresse expéditeur dans Supabase.');
+  } else {
+    notify('Défi envoyé ! Un e-mail a été envoyé à ton adversaire.');
+  }
 }
 
 async function acceptChallenge(id) {
