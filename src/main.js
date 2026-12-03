@@ -1,110 +1,259 @@
 import './style.css';
+import { createClient } from '@supabase/supabase-js';
 
-const SUBJECTS = ['Maths', 'Physique', 'Chimie', 'Anglais', 'Français', 'Informatique'];
-const initial = {
-  subject: 'Maths',
-  credits: 1000,
-  people: {
-    Maths: ['Alex', 'Camille', 'Léo'],
-    Physique: ['Camille', 'Sarah'],
-    Chimie: ['Léo', 'Nina'],
-    Anglais: ['Alex', 'Nina'],
-    Français: ['Sarah'],
-    Informatique: ['Léo', 'Camille']
-  },
-  rankings: {},
-  bets: [],
-  settled: {}
-};
-let state = load();
-let pseudo = localStorage.getItem('pc-pseudo') || '';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const supabase = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+let user = null;
+let profile = null;
+let subjects = [];
+let participants = [];
+let bets = [];
+let leaderboard = [];
+let subjectId = '';
 let tab = 'classement';
 let notice = '';
+let busy = false;
 
-function load() {
-  try { return { ...initial, ...JSON.parse(localStorage.getItem('pc-state') || '{}') }; }
-  catch { return structuredClone(initial); }
+const $ = (selector) => document.querySelector(selector);
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+const credits = (value) => Number(value || 0).toLocaleString('fr-FR');
+const selectedSubject = () => subjects.find((s) => s.id === subjectId);
+const subjectParticipants = () => participants
+  .filter((p) => p.subject_id === subjectId)
+  .sort((a, b) => {
+    if (a.final_rank && b.final_rank) return a.final_rank - b.final_rank;
+    if (a.final_rank) return -1;
+    if (b.final_rank) return 1;
+    return Number(b.odds) - Number(a.odds);
+  });
+
+function notify(message) {
+  notice = message;
+  render();
+  window.clearTimeout(notify.timer);
+  notify.timer = window.setTimeout(() => { notice = ''; render(); }, 4200);
 }
-function save() { localStorage.setItem('pc-state', JSON.stringify(state)); render(); }
-function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function list() { return state.people[state.subject] || []; }
-function ranking() { return state.rankings[state.subject] || list(); }
-function odds(person) { return Number(state.odds?.[state.subject]?.[person] || 2); }
-function setNotice(s) { notice=s; render(); setTimeout(()=>{ if(notice===s){notice='';render();}},3000); }
-function addPerson() {
-  const el=document.querySelector('#new-person'); const name=el?.value.trim();
-  if(!name) return;
-  if(!state.people[state.subject]) state.people[state.subject]=[];
-  if(state.people[state.subject].some(x=>x.toLowerCase()===name.toLowerCase())) return setNotice('Cette personne est déjà ajoutée.');
-  state.people[state.subject].push(name); save(); setNotice(name+' a été ajouté·e.');
+
+async function loadData() {
+  if (!supabase || !user) return;
+  const [profileRes, subjectsRes, participantsRes, betsRes, leaderboardRes] = await Promise.all([
+    supabase.from('profiles').select('id,username,credits,role').eq('id', user.id).single(),
+    supabase.from('subjects').select('id,name,status,created_at').order('name'),
+    supabase.from('participants').select('id,subject_id,name,odds,final_rank,created_at').order('created_at'),
+    supabase.from('bets').select('id,user_id,subject_id,participant_id,amount,odds,status,payout,created_at,profiles(username),participants(name),subjects(name)').order('created_at', { ascending: false }),
+    supabase.from('profiles').select('id,username,credits').order('credits', { ascending: false }).limit(50)
+  ]);
+  const error = profileRes.error || subjectsRes.error || participantsRes.error || betsRes.error || leaderboardRes.error;
+  if (error) { notify(error.message); return; }
+  profile = profileRes.data;
+  subjects = subjectsRes.data || [];
+  participants = participantsRes.data || [];
+  bets = betsRes.data || [];
+  leaderboard = leaderboardRes.data || [];
+  if (!subjects.some((s) => s.id === subjectId)) subjectId = subjects[0]?.id || '';
+  render();
 }
-function move(name,dir) {
-  const a=ranking(); const i=a.indexOf(name), j=i+dir;
-  if(j<0||j>=a.length)return;
-  [a[i],a[j]]=[a[j],a[i]]; state.rankings[state.subject]=a; save();
-}
-function placeBet(person) {
-  const amount=Number(document.querySelector('#stake-'+CSS.escape(person))?.value);
-  if(!Number.isInteger(amount)||amount<1) return setNotice('Indique une mise entière supérieure à 0.');
-  if(amount>state.credits) return setNotice('Tu ne disposes pas d’assez de crédits.');
-  if(state.settled[state.subject]) return setNotice('Ce classement est déjà clôturé.');
-  state.credits-=amount;
-  state.bets.push({id:crypto.randomUUID(),subject:state.subject,person,amount,odds:odds(person),pseudo:pseudo||'Anonyme',status:'En cours'});
-  save(); setNotice('Pronostic enregistré !');
-}
-function settle() {
-  const winner=ranking()[0];
-  if(!winner) return setNotice('Ajoute au moins une personne.');
-  if(state.settled[state.subject]) return setNotice('Ce classement est déjà clôturé.');
-  state.settled[state.subject]=winner;
-  for(const b of state.bets) if(b.subject===state.subject && b.status==='En cours') {
-    if(b.person===winner) { b.status='Gagné'; b.payout=Math.floor(b.amount*b.odds); state.credits+=b.payout; }
-    else b.status='Perdu';
-  }
-  save(); setNotice('Classement clôturé : '+winner+' remporte la première place.');
-}
-function resetSubject() {
-  if(!confirm('Réinitialiser les paris et le classement de cette matière ?')) return;
-  state.bets=state.bets.filter(b=>b.subject!==state.subject);
-  delete state.rankings[state.subject]; delete state.settled[state.subject]; save();
-}
-function render() {
-  const people=list(), ranks=ranking(), settled=state.settled[state.subject];
-  document.querySelector('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">PC</span><span>PRONOSTIQUE <b>CLASSEMENTS</b></span></a><div class="user-area"><span class="credit-pill">◈ ${state.credits.toLocaleString('fr-FR')} crédits</span><button class="ghost" id="profile-btn">${pseudo?esc(pseudo):'Définir mon pseudo'}</button></div></header>
+
+function renderAuth() {
+  $('#app').innerHTML = `
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">PC</span><span>PRONOSTIQUE <b>CLASSEMENTS</b></span></a><span class="credit-pill">CRÉDITS VIRTUELS</span></header>
     <main>
-      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Choisis une matière, compose ton classement et mise tes crédits virtuels sur tes favoris.</p><div class="demo-note">MODE DÉMO · Données enregistrées uniquement sur cet appareil</div></section>
-      <section class="subject-row"><div><div class="section-label">MATIÈRE</div><div class="subject-select-wrap"><select id="subject">${SUBJECTS.map(s=>`<option ${s===state.subject?'selected':''}>${s}</option>`).join('')}</select><span>⌄</span></div></div><div class="tabs">${[['classement','Classement'],['paris','Mes pronostics'],['joueurs','Participants']].map(([id,label])=>`<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
-      ${notice?'<div class="notice">'+esc(notice)+'</div>':''}
-      ${tab==='classement'?renderRanking(ranks,settled):tab==='paris'?renderBets():renderPeople(people)}
+      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Rejoins tes camarades, fais tes pronostics et tente de remporter le pot de crédits virtuels.</p><div class="demo-note">JEU GRATUIT · AUCUN ARGENT RÉEL</div></section>
+      ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
+      <section class="panel auth-panel">
+        <div class="tabs auth-tabs"><button class="active" data-auth-tab="login">Connexion</button><button data-auth-tab="signup">Créer un compte</button></div>
+        <form id="auth-form">
+          <div id="username-field" class="field hidden"><label for="username">Ton pseudo</label><input id="username" minlength="2" maxlength="24" placeholder="Ex. Camille" autocomplete="nickname"></div>
+          <div class="field"><label for="email">Adresse e-mail</label><input id="email" type="email" required autocomplete="email" placeholder="toi@exemple.fr"></div>
+          <div class="field"><label for="password">Mot de passe</label><input id="password" type="password" minlength="6" required autocomplete="current-password" placeholder="6 caractères minimum"></div>
+          <button class="primary-btn block-btn" type="submit">Se connecter</button>
+        </form>
+        <p class="muted center">Chaque compte reçoit 1 000 crédits fictifs à son inscription. Ils ne peuvent être ni achetés ni convertis en argent.</p>
+      </section>
+      <footer><span>Pronostique Classements</span><span>Jeu entre étudiants · Crédits fictifs</span></footer>
+    </main>`;
+  let mode = 'login';
+  document.querySelectorAll('[data-auth-tab]').forEach((button) => button.addEventListener('click', () => {
+    mode = button.dataset.authTab;
+    document.querySelectorAll('[data-auth-tab]').forEach((b) => b.classList.toggle('active', b === button));
+    $('#username-field').classList.toggle('hidden', mode !== 'signup');
+    $('#password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+    $('#auth-form button[type="submit"]').textContent = mode === 'signup' ? 'Créer mon compte' : 'Se connecter';
+  }));
+  $('#auth-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const email = $('#email').value.trim();
+    const password = $('#password').value;
+    const username = $('#username')?.value.trim();
+    setBusy(true);
+    let result;
+    if (mode === 'signup') {
+      if (!username || username.length < 2) { setBusy(false); return notify('Choisis un pseudo de 2 caractères minimum.'); }
+      result = await supabase.auth.signUp({ email, password, options: { data: { username } } });
+      if (!result.error && !result.data.session) {
+        setBusy(false);
+        return notify('Compte créé. Vérifie ta boîte mail pour confirmer ton adresse, puis connecte-toi.');
+      }
+    } else {
+      result = await supabase.auth.signInWithPassword({ email, password });
+    }
+    setBusy(false);
+    if (result.error) notify(result.error.message);
+    else if (result.data.session) {
+      user = result.data.user;
+      await loadData();
+    }
+  });
+}
+
+function setBusy(value) {
+  busy = value;
+  const button = $('#auth-form button[type="submit"]');
+  if (button) { button.disabled = value; button.textContent = value ? 'Patiente…' : (button.textContent.includes('Créer') ? 'Créer mon compte' : 'Se connecter'); }
+}
+
+function render() {
+  if (!supabase) {
+    $('#app').innerHTML = '<main><section class="hero"><h1>Configuration nécessaire</h1><p>Les variables Supabase ne sont pas encore configurées pour ce déploiement.</p></section></main>';
+    return;
+  }
+  if (!user || !profile) { renderAuth(); return; }
+  const subject = selectedSubject();
+  const people = subjectParticipants();
+  const isAdmin = profile.role === 'admin';
+  const tabs = [['classement','Pronostics'],['paris','Mes pronostics'],['classement-general','Classement général']];
+  if (isAdmin) tabs.push(['admin','Administration']);
+  $('#app').innerHTML = `
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">PC</span><span>PRONOSTIQUE <b>CLASSEMENTS</b></span></a><div class="user-area"><span class="credit-pill">◈ ${credits(profile.credits)} crédits</span><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
+    <main>
+      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Fais tes pronostics sur tes camarades et partage le pot avec les gagnants.</p><div class="demo-note">CRÉDITS FICTIFS · SANS VALEUR MONÉTAIRE</div></section>
+      <section class="subject-row"><div><div class="section-label">MATIÈRE</div><div class="subject-select-wrap"><select id="subject-select">${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}${s.status==='settled'?' · clôturé':''}</option>`).join('')}</select><span>⌄</span></div></div><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
+      ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
+      ${tab==='classement' ? renderPredictions(subject, people) : tab==='paris' ? renderMyBets() : tab==='classement-general' ? renderLeaderboard() : renderAdmin(subject, people)}
       <footer><span>Pronostique Classements</span><span>Crédits fictifs · Aucun argent réel</span></footer>
     </main>`;
-  document.querySelector('#subject').onchange=e=>{state.subject=e.target.value;save();};
-  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();});
-  document.querySelector('#profile-btn').onclick=()=>{const p=prompt('Choisis ton pseudo :',pseudo);if(p!==null){pseudo=p.trim().slice(0,24);localStorage.setItem('pc-pseudo',pseudo);render();}};
-  document.querySelector('#add-person')?.addEventListener('click',addPerson);
-  document.querySelector('#new-person')?.addEventListener('keydown',e=>{if(e.key==='Enter')addPerson();});
-  document.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>move(b.dataset.move,Number(b.dataset.dir)));
-  document.querySelectorAll('[data-bet]').forEach(b=>b.onclick=()=>placeBet(b.dataset.bet));
-  document.querySelector('#settle')?.addEventListener('click',settle);
-  document.querySelector('#reset')?.addEventListener('click',resetSubject);
+  $('#subject-select').addEventListener('change', (event) => { subjectId = event.target.value; render(); });
+  document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
+  $('#logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; tab = 'classement'; render(); });
+  $('#profile-btn').addEventListener('click', editProfile);
+  document.querySelectorAll('[data-bet]').forEach((button) => button.addEventListener('click', () => placeBet(button.dataset.bet)));
+  $('#refresh')?.addEventListener('click', loadData);
+  $('#add-subject')?.addEventListener('submit', addSubject);
+  $('#add-participant')?.addEventListener('submit', addParticipant);
+  document.querySelectorAll('[data-save-participant]').forEach((button) => button.addEventListener('click', () => saveParticipant(button.dataset.saveParticipant)));
+  $('#settle-subject')?.addEventListener('click', settleSubject);
 }
-function renderRanking(ranks,settled) {
- return `<section class="content-grid"><div class="panel ranking-panel"><div class="panel-head"><div><div class="section-label">ORDRE DU CLASSEMENT</div><h2>Les favoris</h2></div><span class="tag">${ranks.length} participant${ranks.length>1?'s':''}</span></div>
- ${ranks.length?ranks.map((p,i)=>`<div class="rank-row"><span class="rank-number">${String(i+1).padStart(2,'0')}</span><span class="avatar avatar-${i%5}">${esc(p.slice(0,1).toUpperCase())}</span><div class="person-name">${esc(p)}${i===0?'<small>Favori actuel</small>':''}</div><div class="move-actions"><button data-move="${esc(p)}" data-dir="-1" aria-label="Monter" ${i===0?'disabled':''}>↑</button><button data-move="${esc(p)}" data-dir="1" aria-label="Descendre" ${i===ranks.length-1?'disabled':''}>↓</button></div></div>`).join(''):'<div class="empty">Aucun participant pour le moment. Ajoute des personnes dans l’onglet Participants.</div>'}
- <div class="panel-foot"><span>Utilise les flèches pour modifier l’ordre.</span><button class="text-btn" id="reset">Réinitialiser</button></div></div>
- <aside class="panel bet-panel"><div class="section-label">FAIS TON PRONOSTIC</div><h2>Mise sur le n°1</h2><p class="muted">Choisis la personne qui terminera en tête et indique ta mise.</p>
- ${settled?'<div class="winner-box">🏆 Classement clôturé<br><b>'+esc(settled)+'</b> est arrivé·e premier·e.</div>':ranks.map(p=>`<div class="bet-option"><div><b>${esc(p)}</b><small>Cote démo : ${odds(p).toFixed(2).replace('.',',')}×</small></div><div class="bet-controls"><input id="stake-${esc(p)}" type="number" min="1" max="${state.credits}" placeholder="Crédits"><button data-bet="${esc(p)}">Miser</button></div></div>`).join('')}
- <div class="balance-line"><span>Solde disponible</span><b>◈ ${state.credits.toLocaleString('fr-FR')}</b></div>
- <div class="admin-area"><button id="settle" class="settle-btn" ${settled?'disabled':''}>Clôturer le classement (démo)</button><small>Action de démonstration : le premier de la liste est déclaré gagnant.</small></div>
- </aside></section>`;
+
+function renderPredictions(subject, people) {
+  if (!subject) return '<section class="panel"><div class="empty">Aucune matière pour le moment.</div></section>';
+  return `<section class="content-grid">
+    <div class="panel ranking-panel"><div class="panel-head"><div><div class="section-label">LES PARTICIPANTS</div><h2>${esc(subject.name)}</h2></div><span class="tag">${people.length} participant${people.length>1?'s':''}</span></div>
+      ${people.length ? people.map((p,i) => `<div class="rank-row"><span class="rank-number">${p.final_rank ? String(p.final_rank).padStart(2,'0') : String(i+1).padStart(2,'0')}</span><span class="avatar avatar-${i%5}">${esc(p.name.slice(0,1).toUpperCase())}</span><div class="person-name">${esc(p.name)}${p.final_rank===1?'<small>Première place</small>':''}</div><span class="odds-pill">${Number(p.odds).toFixed(2).replace('.',',')}×</span></div>`).join('') : '<div class="empty">Les participants seront bientôt ajoutés par l’administration.</div>'}
+      <div class="panel-foot"><span>${subject.status==='settled'?'Classement clôturé':'Cotes indicatives définies par l’administration'}</span><button class="text-btn" id="refresh">Actualiser</button></div>
+    </div>
+    <aside class="panel bet-panel"><div class="section-label">FAIS TON PRONOSTIC</div><h2>Mise sur ton favori</h2><p class="muted">Les crédits misés rejoignent un pot commun. Après clôture, le pot est partagé entre les pronostics gagnants selon leur mise et la cote enregistrée.</p>
+      ${subject.status==='settled' ? '<div class="winner-box">🏆 Ce classement est clôturé.</div>' : people.map((p) => `<div class="bet-option"><div><b>${esc(p.name)}</b><small>Cote : ${Number(p.odds).toFixed(2).replace('.',',')}×</small></div><div class="bet-controls"><input id="stake-${p.id}" type="number" min="1" max="${profile.credits}" step="1" placeholder="Crédits"><button data-bet="${p.id}">Miser</button></div></div>`).join('') || '<div class="empty">Aucun participant disponible.</div>'}
+      <div class="balance-line"><span>Ton solde</span><b>◈ ${credits(profile.credits)}</b></div>
+    </aside>
+  </section>`;
 }
-function renderBets() {
- const bets=state.bets.filter(b=>b.pseudo=== (pseudo||'Anonyme'));
- return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TON HISTORIQUE</div><h2>Mes pronostics</h2></div><span class="tag">${bets.length} pari${bets.length>1?'s':''}</span></div>
- ${bets.length?'<div class="table-wrap"><table><thead><tr><th>Matière</th><th>Personne</th><th>Mise</th><th>Cote</th><th>Résultat</th><th>Gain</th></tr></thead><tbody>'+bets.slice().reverse().map(b=>`<tr><td>${esc(b.subject)}</td><td><b>${esc(b.person)}</b></td><td>${b.amount} ◈</td><td>${b.odds.toFixed(2)}</td><td><span class="status ${b.status==='Gagné'?'won':b.status==='Perdu'?'lost':''}">${b.status}</span></td><td>${b.payout?b.payout+' ◈':'—'}</td></tr>`).join('')+'</tbody></table></div>':'<div class="empty">Tu n’as pas encore fait de pronostic. Va dans l’onglet Classement pour commencer.</div>'}</section>`;
+
+function renderMyBets() {
+  const mine = bets.filter((bet) => bet.user_id === user.id);
+  return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TON HISTORIQUE</div><h2>Mes pronostics</h2></div><span class="tag">${mine.length} pronostic${mine.length>1?'s':''}</span></div>
+  ${mine.length ? `<div class="table-wrap"><table><thead><tr><th>Matière</th><th>Personne</th><th>Mise</th><th>Cote</th><th>Résultat</th><th>Gain</th></tr></thead><tbody>${mine.map((b) => `<tr><td>${esc(b.subjects?.name || '—')}</td><td><b>${esc(b.participants?.name || '—')}</b></td><td>${credits(b.amount)} ◈</td><td>${Number(b.odds).toFixed(2)}</td><td><span class="status ${b.status==='won'?'won':b.status==='lost'?'lost':''}">${({pending:'En cours',won:'Gagné',lost:'Perdu',refunded:'Remboursé'})[b.status] || b.status}</span></td><td>${b.payout ? credits(b.payout)+' ◈' : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Tu n’as pas encore fait de pronostic.</div>'}</section>`;
 }
-function renderPeople(people) {
- return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">GÉRER LES PARTICIPANTS</div><h2>Qui participe ?</h2></div><span class="tag">${people.length} inscrit${people.length>1?'s':''}</span></div><p class="muted">Ajoute les personnes dont tu souhaites prédire le classement en ${esc(state.subject.toLowerCase())}.</p><div class="add-row"><input id="new-person" maxlength="35" placeholder="Nom ou pseudo de la personne"><button id="add-person">+ Ajouter</button></div><div class="people-list">${people.map((p,i)=>`<div class="person-chip"><span class="avatar avatar-${i%5}">${esc(p.slice(0,1).toUpperCase())}</span><b>${esc(p)}</b></div>`).join('')||'<div class="empty">Aucun participant ajouté.</div>'}</div></section>`;
+
+function renderLeaderboard() {
+  return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TOUS LES JOUEURS</div><h2>Classement général</h2></div><span class="tag">Top ${leaderboard.length}</span></div>
+  ${leaderboard.length ? leaderboard.map((p,i) => `<div class="rank-row"><span class="rank-number">${String(i+1).padStart(2,'0')}</span><span class="avatar avatar-${i%5}">${esc(p.username.slice(0,1).toUpperCase())}</span><div class="person-name">${esc(p.username)}${p.id===user.id?'<small>Toi</small>':''}</div><b class="leader-credits">◈ ${credits(p.credits)}</b></div>`).join('') : '<div class="empty">Le classement apparaîtra dès les premières inscriptions.</div>'}</section>`;
 }
-render();
+
+function renderAdmin(subject, people) {
+  return `<section class="admin-grid">
+    <div class="panel"><div class="section-label">MATIÈRES</div><h2>Ajouter une matière</h2><form id="add-subject" class="stack-form"><input name="name" required maxlength="50" placeholder="Nom de la matière"><button class="primary-btn">Ajouter</button></form></div>
+    <div class="panel"><div class="section-label">PARTICIPANTS</div><h2>Ajouter une personne</h2><form id="add-participant" class="stack-form"><input name="name" required maxlength="60" placeholder="Nom ou pseudo"><input name="odds" type="number" min="1.01" max="1000" step="0.01" value="2.00" required placeholder="Cote"><button class="primary-btn" ${!subject||subject.status==='settled'?'disabled':''}>Ajouter à ${esc(subject?.name || 'la matière')}</button></form></div>
+    <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">RÉSULTATS ET COTES</div><h2>Gérer ${esc(subject?.name || 'la matière')}</h2></div><span class="tag">${subject?.status==='settled'?'Clôturé':'Ouvert'}</span></div>
+      ${people.length ? people.map((p) => `<div class="admin-person"><b>${esc(p.name)}</b><label>Cote <input id="odds-${p.id}" type="number" min="1.01" max="1000" step="0.01" value="${Number(p.odds).toFixed(2)}"></label><label>Rang final <input id="rank-${p.id}" type="number" min="1" step="1" value="${p.final_rank ?? ''}" placeholder="—"></label><button class="small-btn" data-save-participant="${p.id}">Enregistrer</button></div>`).join('') : '<div class="empty">Ajoute des participants pour cette matière.</div>'}
+      <div class="admin-actions"><button class="settle-btn" id="settle-subject" ${!subject||subject.status==='settled'||!people.length?'disabled':''}>Clôturer et distribuer le pot</button><small>La clôture exige un seul participant classé premier. Cette action est définitive.</small></div>
+    </div>
+  </section>`;
+}
+
+async function placeBet(participantId) {
+  const amount = Number(document.querySelector('#stake-' + CSS.escape(participantId))?.value);
+  if (!Number.isSafeInteger(amount) || amount < 1) return notify('Indique une mise entière supérieure à zéro.');
+  const { error } = await supabase.rpc('place_bet', { p_participant_id: participantId, p_amount: amount });
+  if (error) return notify(error.message);
+  await loadData();
+  notify('Pronostic enregistré ! Bonne chance.');
+}
+
+async function addSubject(event) {
+  event.preventDefault();
+  const name = new FormData(event.currentTarget).get('name').trim();
+  const { error } = await supabase.from('subjects').insert({ name });
+  if (error) return notify(error.message);
+  await loadData(); notify('Matière ajoutée.');
+}
+
+async function addParticipant(event) {
+  event.preventDefault();
+  if (!subjectId) return notify('Sélectionne une matière.');
+  const data = new FormData(event.currentTarget);
+  const { error } = await supabase.from('participants').insert({
+    subject_id: subjectId,
+    name: String(data.get('name')).trim(),
+    odds: Number(data.get('odds'))
+  });
+  if (error) return notify(error.message);
+  await loadData(); notify('Participant ajouté.');
+}
+
+async function saveParticipant(id) {
+  const odds = Number($('#odds-' + CSS.escape(id)).value);
+  const rankRaw = $('#rank-' + CSS.escape(id)).value.trim();
+  const final_rank = rankRaw === '' ? null : Number(rankRaw);
+  if (!Number.isFinite(odds) || odds < 1.01 || odds > 1000 || (final_rank !== null && (!Number.isInteger(final_rank) || final_rank < 1))) {
+    return notify('Vérifie la cote et le rang final.');
+  }
+  const { error } = await supabase.from('participants').update({ odds, final_rank }).eq('id', id);
+  if (error) return notify(error.message);
+  await loadData(); notify('Participant mis à jour.');
+}
+
+async function settleSubject() {
+  if (!subjectId || !window.confirm('Clôturer définitivement ce classement et distribuer les crédits ?')) return;
+  const { error } = await supabase.rpc('settle_subject', { p_subject_id: subjectId });
+  if (error) return notify(error.message);
+  await loadData(); notify('Classement clôturé et crédits distribués.');
+}
+
+async function editProfile() {
+  const username = window.prompt('Ton pseudo :', profile.username);
+  if (username === null) return;
+  const value = username.trim();
+  if (value.length < 2 || value.length > 24) return notify('Le pseudo doit contenir entre 2 et 24 caractères.');
+  const { error } = await supabase.from('profiles').update({ username: value }).eq('id', user.id);
+  if (error) return notify(error.message);
+  await loadData(); notify('Pseudo mis à jour.');
+}
+
+if (!supabase) {
+  render();
+} else {
+  supabase.auth.onAuthStateChange((_event, session) => {
+    user = session?.user || null;
+    profile = null;
+    if (user) window.setTimeout(() => loadData(), 0);
+    else render();
+  });
+  const { data } = await supabase.auth.getSession();
+  user = data.session?.user || null;
+  if (user) await loadData();
+  else render();
+}
