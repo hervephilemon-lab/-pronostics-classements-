@@ -42,20 +42,18 @@ function notify(message) {
 
 async function loadData() {
   if (!supabase || !user) return;
-  const [profileRes, subjectsRes, participantsRes, betsRes, leaderboardRes] = await Promise.all([
-    supabase.from('profiles').select('id,username,credits,role,avatar_url').eq('id', user.id).single(),
-    supabase.from('subjects').select('id,name,status,created_at').order('name'),
-    supabase.from('participants').select('id,subject_id,name,odds,final_rank,created_at').order('created_at'),
-    supabase.from('bets').select('id,user_id,subject_id,participant_id,amount,odds,status,payout,created_at,profiles(username),participants(name),subjects(name)').order('created_at', { ascending: false }),
-    supabase.from('profiles').select('id,username,credits,avatar_url').order('credits', { ascending: false }).limit(50)
+  const [profileRes, subjectsRes, membersRes, challengesRes] = await Promise.all([
+    supabase.from('profiles').select('id,username,role,avatar_url').eq('id', user.id).single(),
+    supabase.from('subjects').select('id,name,created_at').order('name'),
+    supabase.from('profiles').select('id,username,avatar_url').order('username'),
+    supabase.from('challenges').select('id,subject_id,challenger_id,opponent_id,title,stake_item,status,winner_id,created_at,accepted_at,settled_at,subjects(name),challenger:profiles!challenges_challenger_id_fkey(username,avatar_url),opponent:profiles!challenges_opponent_id_fkey(username,avatar_url),winner:profiles!challenges_winner_id_fkey(username)').order('created_at', { ascending: false })
   ]);
-  const error = profileRes.error || subjectsRes.error || participantsRes.error || betsRes.error || leaderboardRes.error;
+  const error = profileRes.error || subjectsRes.error || membersRes.error || challengesRes.error;
   if (error) { notify(error.message); return; }
   profile = profileRes.data;
   subjects = subjectsRes.data || [];
-  participants = participantsRes.data || [];
-  bets = betsRes.data || [];
-  leaderboard = leaderboardRes.data || [];
+  members = membersRes.data || [];
+  challenges = challengesRes.data || [];
   if (!subjects.some((s) => s.id === subjectId)) subjectId = subjects[0]?.id || '';
   render();
 }
@@ -134,120 +132,148 @@ function render() {
     return;
   }
   if (!user || !profile) { renderAuth(); return; }
-  const subject = selectedSubject();
-  const people = subjectParticipants();
+  const subject = subjects.find((s) => s.id === subjectId);
   const isAdmin = profile.role === 'admin';
-  const tabs = [['classement','Pronostics'],['paris','Mes pronostics'],['classement-general','Classement général']];
+  const tabs = [['defis','Défis'],['historique','Mes défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
     <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><label class="profile-avatar-upload" title="Changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span>${esc(profile.username.slice(0,1).toUpperCase())}</span>`}<input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
     <main>
-      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Fais tes pronostics sur tes camarades et partage le pot avec les gagnants.</p><div class="demo-note">SUP-5 · LE JEU DES CLASSEMENTS</div></section>
-      <section class="subject-row"><div><div class="section-label">MATIÈRE</div><div class="subject-select-wrap"><select id="subject-select">${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}${s.status==='settled'?' · clôturé':''}</option>`).join('')}</select><span>⌄</span></div></div><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
+      <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE ÉTUDIANTS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Défie un camarade sur une matière. Deux joueurs, un objet en jeu, un gagnant désigné par l’administrateur.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
+      <section class="subject-row"><div><div class="section-label">MATIÈRE</div><div class="subject-select-wrap"><select id="subject-select">${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}</option>`).join('')}</select><span>⌄</span></div></div><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
-      ${tab==='classement' ? renderPredictions(subject, people) : tab==='paris' ? renderMyBets() : tab==='classement-general' ? renderLeaderboard() : renderAdmin(subject, people)}
-      <footer><span>SUP-5</span><span>Jeu entre étudiants</span></footer>
+      ${tab==='defis' ? renderChallenges(subject) : tab==='historique' ? renderMyChallenges() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
+      <footer><span>SUP-5</span><span>Défis entre étudiants · sans points ni argent</span></footer>
     </main>`;
   $('#subject-select').addEventListener('change', (event) => { subjectId = event.target.value; render(); });
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
-  $('#logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; tab = 'classement'; render(); });
+  $('#logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; tab = 'defis'; render(); });
   $('#profile-btn').addEventListener('click', editProfile);
   $('#avatar-upload')?.addEventListener('change', uploadAvatar);
-  document.querySelectorAll('[data-bet]').forEach((button) => button.addEventListener('click', () => placeBet(button.dataset.bet)));
-  $('#refresh')?.addEventListener('click', loadData);
+  $('#create-challenge')?.addEventListener('submit', createChallenge);
+  document.querySelectorAll('[data-accept-challenge]').forEach((button) => button.addEventListener('click', () => acceptChallenge(button.dataset.acceptChallenge)));
+  document.querySelectorAll('[data-winner]').forEach((button) => button.addEventListener('click', () => settleChallenge(button.dataset.winner, button.dataset.challenge)));
   $('#add-subject')?.addEventListener('submit', addSubject);
-  $('#add-participant')?.addEventListener('submit', addParticipant);
-  document.querySelectorAll('[data-save-participant]').forEach((button) => button.addEventListener('click', () => saveParticipant(button.dataset.saveParticipant)));
-  $('#settle-subject')?.addEventListener('click', settleSubject);
 }
 
-function renderPredictions(subject, people) {
-  const activeBets = bets.filter((b) => b.subject_id === subjectId && b.status === 'pending');
-  const currentPot = activeBets.reduce((sum, b) => sum + Number(b.amount), 0);
-  if (!subject) return '<section class="panel"><div class="empty">Aucune matière pour le moment.</div></section>';
-  return `<section class="content-grid">
-    <div class="panel ranking-panel"><div class="panel-head"><div><div class="section-label">LES PARTICIPANTS</div><h2>${esc(subject.name)}</h2></div><span class="tag">${people.length} participant${people.length>1?'s':''}</span></div>
-      ${people.length ? people.map((p,i) => `<div class="rank-row"><span class="rank-number">${p.final_rank ? String(p.final_rank).padStart(2,'0') : String(i+1).padStart(2,'0')}</span><span class="avatar avatar-${i%5}">${esc(p.name.slice(0,1).toUpperCase())}</span><div class="person-name">${esc(p.name)}${p.final_rank===1?'<small>Première place</small>':''}</div><span class="odds-pill">${Number(p.odds).toFixed(2).replace('.',',')}×</span></div>`).join('') : '<div class="empty">Les participants seront bientôt ajoutés par l’administration.</div>'}
-      <div class="panel-foot"><span>${subject.status==='settled'?'Classement clôturé':'Cotes indicatives définies par l’administration'}</span><button class="text-btn" id="refresh">Actualiser</button></div>
+function avatar(userData, sizeClass='') {
+  const name = userData?.username || '?';
+  return userData?.avatar_url
+    ? `<img class="avatar avatar-photo ${sizeClass}" src="${esc(userData.avatar_url)}" alt=""> `
+    : `<span class="avatar ${sizeClass}">${esc(name.slice(0,1).toUpperCase())}</span>`;
+}
+
+function challengeCard(c, adminMode=false) {
+  const challenger = c.challenger?.username || 'Joueur';
+  const opponent = c.opponent?.username || 'Joueur';
+  const statusText = ({pending:'En attente de réponse',accepted:'Défi accepté · en cours',settled:'Terminé',cancelled:'Annulé'})[c.status] || c.status;
+  const result = c.status === 'settled'
+    ? `<div class="challenge-result">🏆 ${esc(c.winner?.username || 'Gagnant')} remporte le défi. ${esc(c.stake_item)} est à remettre par le perdant.</div>`
+    : '';
+  const accept = c.status === 'pending' && c.opponent_id === user.id
+    ? `<button class="primary-btn" data-accept-challenge="${c.id}">Accepter le défi</button>`
+    : c.status === 'pending' && c.challenger_id === user.id
+      ? '<small class="muted">En attente que ton adversaire accepte.</small>' : '';
+  const admin = adminMode && c.status === 'accepted'
+    ? `<div class="admin-winner"><span>Choisir le gagnant :</span><button class="small-btn" data-winner="${c.challenger_id}" data-challenge="${c.id}">${esc(challenger)}</button><button class="small-btn" data-winner="${c.opponent_id}" data-challenge="${c.id}">${esc(opponent)}</button></div>`
+    : '';
+  return `<article class="challenge-card">
+    <div class="challenge-top"><span class="tag">${esc(c.subjects?.name || 'Matière')}</span><span class="challenge-status ${c.status}">${statusText}</span></div>
+    <h3>${esc(c.title)}</h3>
+    <div class="challenge-players"><div>${avatar(c.challenger)}<b>${esc(challenger)}</b><small>Propose le défi</small></div><span class="versus">VS</span><div>${avatar(c.opponent)}<b>${esc(opponent)}</b><small>Adversaire</small></div></div>
+    <div class="stake-line"><span>Objet mis en jeu par chacun</span><b>🎁 ${esc(c.stake_item)}</b></div>
+    ${accept}${result}${admin}
+  </article>`;
+}
+
+function renderChallenges(subject) {
+  if (!subject) return '<section class="panel"><div class="empty">Ajoute d’abord une matière depuis l’administration.</div></section>';
+  const open = challenges.filter((c) => c.subject_id === subjectId && ['pending','accepted'].includes(c.status));
+  const opponents = members.filter((m) => m.id !== user.id);
+  return `<section class="content-grid challenge-layout">
+    <div class="panel"><div class="panel-head"><div><div class="section-label">DÉFIS DISPONIBLES</div><h2>${esc(subject.name)}</h2></div><span class="tag">${open.length} défi(s)</span></div>
+      <div class="challenge-list">${open.length ? open.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi pour cette matière. Lance le premier !</div>'}</div>
     </div>
-    <aside class="panel bet-panel"><div class="section-label">FAIS TON PRONOSTIC</div><h2>Mise sur ton favori</h2><p class="muted">Les crédits misés rejoignent un pot commun. Après clôture, le pot est partagé entre les pronostics gagnants selon leur mise et la cote enregistrée.</p>
-      ${subject.status==='settled' ? '<div class="winner-box">🏆 Ce classement est clôturé.</div>' : people.map((p) => `<div class="bet-option"><div><b>${esc(p.name)}</b><small>Cote : ${Number(p.odds).toFixed(2).replace('.',',')}×</small></div><div class="bet-controls"><input id="stake-${p.id}" type="number" min="1" max="${profile.credits}" step="1" placeholder="Crédits"><button data-bet="${p.id}">Miser</button></div></div>`).join('') || '<div class="empty">Aucun participant disponible.</div>'}
-      <div class="balance-line"><span>Pot commun · ${activeBets.length} pronostic(s)</span><b>◈ ${credits(currentPot)}</b></div><div class="balance-line"><span>Ton solde</span><b>◈ ${credits(profile.credits)}</b></div>
+    <aside class="panel bet-panel"><div class="section-label">LANCER UN DÉFI</div><h2>Défie un camarade</h2><p class="muted">Choisis un adversaire, une question et un objet. Ton adversaire devra miser exactement le même objet pour accepter.</p>
+      ${opponents.length ? `<form id="create-challenge" class="stack-form">
+        <label class="form-label">Ton adversaire</label><select name="opponent_id" required>${opponents.map((m) => `<option value="${m.id}">${esc(m.username)}</option>`).join('')}</select>
+        <label class="form-label">Le défi</label><input name="title" required minlength="4" maxlength="180" placeholder="Ex. Qui aura la meilleure note au prochain contrôle ?">
+        <label class="form-label">Objet misé par chacun</label><input name="stake_item" required minlength="2" maxlength="100" placeholder="Ex. 1 paquet de bonbons">
+        <button class="primary-btn block-btn" type="submit">Envoyer le défi</button>
+      </form>` : '<div class="empty">Il faut au moins un autre utilisateur inscrit pour lancer un défi.</div>'}
     </aside>
   </section>`;
 }
 
-function renderMyBets() {
-  const mine = bets.filter((bet) => bet.user_id === user.id);
-  return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TON HISTORIQUE</div><h2>Mes pronostics</h2></div><span class="tag">${mine.length} pronostic${mine.length>1?'s':''}</span></div>
-  ${mine.length ? `<div class="table-wrap"><table><thead><tr><th>Matière</th><th>Personne</th><th>Mise</th><th>Cote</th><th>Résultat</th><th>Gain</th></tr></thead><tbody>${mine.map((b) => `<tr><td>${esc(b.subjects?.name || '—')}</td><td><b>${esc(b.participants?.name || '—')}</b></td><td>${credits(b.amount)} ◈</td><td>${Number(b.odds).toFixed(2)}</td><td><span class="status ${b.status==='won'?'won':b.status==='lost'?'lost':''}">${({pending:'En cours',won:'Gagné',lost:'Perdu',refunded:'Remboursé'})[b.status] || b.status}</span></td><td>${b.payout ? credits(b.payout)+' ◈' : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Tu n’as pas encore fait de pronostic.</div>'}</section>`;
+function renderMyChallenges() {
+  const mine = challenges.filter((c) => c.challenger_id === user.id || c.opponent_id === user.id);
+  return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TES DÉFIS</div><h2>Historique personnel</h2></div><span class="tag">${mine.length} défi(s)</span></div>
+    <div class="challenge-list">${mine.length ? mine.map((c) => challengeCard(c)).join('') : '<div class="empty">Tu n’as pas encore de défi. Lance-en un !</div>'}</div>
+  </section>`;
 }
 
 function renderLeaderboard() {
-  return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TOUS LES JOUEURS</div><h2>Classement général</h2></div><span class="tag">Top ${leaderboard.length}</span></div>
-  ${leaderboard.length ? leaderboard.map((p,i) => `<div class="rank-row"><span class="rank-number">${String(i+1).padStart(2,'0')}</span>${p.avatar_url ? `<img class="avatar avatar-photo" src="${esc(p.avatar_url)}" alt="">` : `<span class="avatar avatar-${i%5}">${esc(p.username.slice(0,1).toUpperCase())}</span>`}<div class="person-name">${esc(p.username)}${p.id===user.id?'<small>Toi</small>':''}</div><b class="leader-credits">◈ ${credits(p.credits)}</b></div>`).join('') : '<div class="empty">Le classement apparaîtra dès les premières inscriptions.</div>'}</section>`;
+  const stats = members.map((m) => ({...m, wins: challenges.filter((c) => c.status === 'settled' && c.winner_id === m.id).length}))
+    .sort((a,b) => b.wins-a.wins || a.username.localeCompare(b.username));
+  return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">LES JOUEURS</div><h2>Classement des victoires</h2></div><span class="tag">${stats.length} joueur(s)</span></div>
+    ${stats.length ? stats.map((p,i) => `<div class="rank-row"><span class="rank-number">${String(i+1).padStart(2,'0')}</span>${avatar(p)}<div class="person-name">${esc(p.username)}${p.id===user.id?'<small>Toi</small>':''}</div><b class="leader-credits">${p.wins} victoire(s)</b></div>`).join('') : '<div class="empty">Aucun joueur pour le moment.</div>'}
+  </section>`;
 }
 
-function renderAdmin(subject, people) {
+function renderAdmin() {
+  const active = challenges.filter((c) => c.status === 'accepted');
+  const pending = challenges.filter((c) => c.status === 'pending');
   return `<section class="admin-grid">
-    <div class="panel"><div class="section-label">MATIÈRES</div><h2>Ajouter une matière</h2><form id="add-subject" class="stack-form"><input name="name" required maxlength="50" placeholder="Nom de la matière"><button class="primary-btn">Ajouter</button></form></div>
-    <div class="panel"><div class="section-label">PARTICIPANTS</div><h2>Ajouter une personne</h2><form id="add-participant" class="stack-form"><input name="name" required maxlength="60" placeholder="Nom ou pseudo"><input name="odds" type="number" min="1.01" max="1000" step="0.01" value="2.00" required placeholder="Cote"><button class="primary-btn" ${!subject||subject.status==='settled'?'disabled':''}>Ajouter à ${esc(subject?.name || 'la matière')}</button></form></div>
-    <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">RÉSULTATS ET COTES</div><h2>Gérer ${esc(subject?.name || 'la matière')}</h2></div><span class="tag">${subject?.status==='settled'?'Clôturé':'Ouvert'}</span></div>
-      ${people.length ? people.map((p) => `<div class="admin-person"><b>${esc(p.name)}</b><label>Cote <input id="odds-${p.id}" type="number" min="1.01" max="1000" step="0.01" value="${Number(p.odds).toFixed(2)}"></label><label>Rang final <input id="rank-${p.id}" type="number" min="1" step="1" value="${p.final_rank ?? ''}" placeholder="—"></label><button class="small-btn" data-save-participant="${p.id}">Enregistrer</button></div>`).join('') : '<div class="empty">Ajoute des participants pour cette matière.</div>'}
-      <div class="admin-actions"><button class="settle-btn" id="settle-subject" ${!subject||subject.status==='settled'||!people.length?'disabled':''}>Clôturer et distribuer le pot</button><small>La clôture exige un seul participant classé premier. Cette action est définitive.</small></div>
+    <div class="panel"><div class="section-label">MATIÈRES</div><h2>Ajouter une matière</h2><form id="add-subject" class="stack-form"><input name="name" required maxlength="50" placeholder="Ex. Mathématiques"><button class="primary-btn">Ajouter</button></form></div>
+    <div class="panel"><div class="section-label">SUIVI</div><h2>Défis en attente</h2><p class="muted">${pending.length} défi(s) attendent que l’adversaire accepte. ${active.length} défi(s) accepté(s) attendent un résultat.</p></div>
+    <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">VALIDATION DES RÉSULTATS</div><h2>Défis à clôturer</h2></div><span class="tag">${active.length} à valider</span></div>
+      <p class="muted">Après le résultat, sélectionne le gagnant. Le défi sera retiré des défis ouverts et conservé dans l’historique.</p>
+      <div class="challenge-list">${active.length ? active.map((c) => challengeCard(c,true)).join('') : '<div class="empty">Aucun défi accepté à clôturer pour le moment.</div>'}</div>
+    </div>
+    <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">TOUS LES DÉFIS</div><h2>Historique de modération</h2></div></div>
+      <div class="challenge-list">${challenges.filter((c) => c.status === 'settled').slice(0,20).map((c) => challengeCard(c)).join('') || '<div class="empty">Aucun défi clôturé.</div>'}</div>
     </div>
   </section>`;
 }
 
-async function placeBet(participantId) {
-  const amount = Number(document.querySelector('#stake-' + CSS.escape(participantId))?.value);
-  if (!Number.isSafeInteger(amount) || amount < 1) return notify('Indique une mise entière supérieure à zéro.');
-  const { error } = await supabase.rpc('place_bet', { p_participant_id: participantId, p_amount: amount });
+async function createChallenge(event) {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  const { error } = await supabase.from('challenges').insert({
+    subject_id: subjectId,
+    challenger_id: user.id,
+    opponent_id: String(data.get('opponent_id')),
+    title: String(data.get('title')).trim(),
+    stake_item: String(data.get('stake_item')).trim()
+  });
   if (error) return notify(error.message);
   await loadData();
-  notify('Pronostic enregistré ! Bonne chance.');
+  notify('Défi envoyé ! Il apparaîtra comme ouvert après acceptation.');
+}
+
+async function acceptChallenge(id) {
+  const { error } = await supabase.rpc('accept_challenge', {p_challenge_id:id});
+  if (error) return notify(error.message);
+  await loadData();
+  notify('Défi accepté ! Bonne chance.');
+}
+
+async function settleChallenge(winnerId, challengeId) {
+  if (!window.confirm('Confirmer ce gagnant ? Le défi sera clôturé.')) return;
+  const { error } = await supabase.rpc('settle_challenge', {p_challenge_id:challengeId,p_winner_id:winnerId});
+  if (error) return notify(error.message);
+  await loadData();
+  notify('Résultat validé. Le défi a été clôturé.');
 }
 
 async function addSubject(event) {
   event.preventDefault();
-  const name = new FormData(event.currentTarget).get('name').trim();
-  const { error } = await supabase.from('subjects').insert({ name });
+  const name = String(new FormData(event.currentTarget).get('name')).trim();
+  const { error } = await supabase.from('subjects').insert({name});
   if (error) return notify(error.message);
-  await loadData(); notify('Matière ajoutée.');
+  await loadData();
+  notify('Matière ajoutée.');
 }
-
-async function addParticipant(event) {
-  event.preventDefault();
-  if (!subjectId) return notify('Sélectionne une matière.');
-  const data = new FormData(event.currentTarget);
-  const { error } = await supabase.from('participants').insert({
-    subject_id: subjectId,
-    name: String(data.get('name')).trim(),
-    odds: Number(data.get('odds'))
-  });
-  if (error) return notify(error.message);
-  await loadData(); notify('Participant ajouté.');
-}
-
-async function saveParticipant(id) {
-  const odds = Number($('#odds-' + CSS.escape(id)).value);
-  const rankRaw = $('#rank-' + CSS.escape(id)).value.trim();
-  const final_rank = rankRaw === '' ? null : Number(rankRaw);
-  if (!Number.isFinite(odds) || odds < 1.01 || odds > 1000 || (final_rank !== null && (!Number.isInteger(final_rank) || final_rank < 1))) {
-    return notify('Vérifie la cote et le rang final.');
-  }
-  const { error } = await supabase.from('participants').update({ odds, final_rank }).eq('id', id);
-  if (error) return notify(error.message);
-  await loadData(); notify('Participant mis à jour.');
-}
-
-async function settleSubject() {
-  if (!subjectId || !window.confirm('Clôturer définitivement ce classement et distribuer les crédits ?')) return;
-  const { error } = await supabase.rpc('settle_subject', { p_subject_id: subjectId });
-  if (error) return notify(error.message);
-  await loadData(); notify('Classement clôturé et crédits distribués.');
-}
-
 
 async function uploadAvatar(event) {
   const file = event.target.files?.[0];
