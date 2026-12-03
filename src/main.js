@@ -243,9 +243,11 @@ async function editProfile() {
   await loadData(); notify('Pseudo mis à jour.');
 }
 
-if (!supabase) {
-  render();
-} else {
+async function init() {
+  if (!supabase) {
+    render();
+    return;
+  }
   supabase.auth.onAuthStateChange((_event, session) => {
     user = session?.user || null;
     profile = null;
@@ -257,3 +259,4 @@ if (!supabase) {
   if (user) await loadData();
   else render();
 }
+init();
