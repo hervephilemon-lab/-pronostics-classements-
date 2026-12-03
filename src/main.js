@@ -85,7 +85,7 @@ function renderAuth() {
     if (authMode === 'signup') {
       if (!username || username.length < 2) { setBusy(false); return notify('Choisis un pseudo de 2 caractères minimum.'); }
       const classAnswer = ($('#class-answer')?.value || '').trim().toLocaleLowerCase('fr');
-      if (classAnswer !== 'vincente') { setBusy(false); return notify('Mauvaise réponse à la question réservée aux membres de la classe.'); }
+      if (classAnswer !== 'vicente') { setBusy(false); return notify('Mauvaise réponse à la question réservée aux membres de la classe.'); }
       result = await supabase.auth.signUp({ email, password, options: { data: { username, class_answer: $('#class-answer').value }, emailRedirectTo: window.location.origin } });
       if (!result.error && !result.data.session) {
         setBusy(false);
