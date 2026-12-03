@@ -84,7 +84,7 @@ function renderAuth() {
     document.querySelectorAll('[data-auth-tab]').forEach((b) => b.classList.toggle('active', b === button));
     $('#username-field').classList.toggle('hidden', authMode !== 'signup');
     $('#password').autocomplete = authMode === 'signup' ? 'new-password' : 'current-password';
-    $('#auth-form button[type="submit"]').textContent = mode === 'signup' ? 'Créer mon compte' : 'Se connecter';
+    $('#auth-form button[type="submit"]').textContent = authMode === 'signup' ? 'Créer mon compte' : 'Se connecter';
   }));
   $('#auth-form').addEventListener('submit', async (event) => {
     event.preventDefault();
