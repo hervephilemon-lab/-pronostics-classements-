@@ -8,11 +8,10 @@ const supabase = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPAB
 let user = null;
 let profile = null;
 let subjects = [];
-let participants = [];
-let bets = [];
-let leaderboard = [];
+let members = [];
+let challenges = [];
 let subjectId = '';
-let tab = 'classement';
+let tab = 'defis';
 let notice = '';
 let busy = false;
 let authMode = 'login';
@@ -22,17 +21,6 @@ const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[c]));
-const credits = (value) => Number(value || 0).toLocaleString('fr-FR');
-const selectedSubject = () => subjects.find((s) => s.id === subjectId);
-const subjectParticipants = () => participants
-  .filter((p) => p.subject_id === subjectId)
-  .sort((a, b) => {
-    if (a.final_rank && b.final_rank) return a.final_rank - b.final_rank;
-    if (a.final_rank) return -1;
-    if (b.final_rank) return 1;
-    return Number(b.odds) - Number(a.odds);
-  });
-
 function notify(message) {
   notice = message;
   render();
