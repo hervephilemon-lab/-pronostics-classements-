@@ -12,6 +12,7 @@ let members = [];
 let challenges = [];
 let subjectId = '';
 let tab = 'defis';
+let adminSection = 'defis';
 let notice = '';
 let busy = false;
 let authMode = 'login';
@@ -33,7 +34,7 @@ async function loadData() {
   const [profileRes, subjectsRes, membersRes, challengesRes] = await Promise.all([
     supabase.from('profiles').select('id,username,role,avatar_url').eq('id', user.id).single(),
     supabase.from('subjects').select('id,name,created_at').order('name'),
-    supabase.from('profiles').select('id,username,avatar_url').order('username'),
+    supabase.from('profiles').select('id,username,avatar_url,role,created_at').order('username'),
     supabase.from('challenges').select('id,subject_id,challenger_id,opponent_id,title,stake_item,status,winner_id,created_at,accepted_at,settled_at,subjects(name),challenger:profiles!challenges_challenger_id_fkey(username,avatar_url),opponent:profiles!challenges_opponent_id_fkey(username,avatar_url),winner:profiles!challenges_winner_id_fkey(username)').order('created_at', { ascending: false })
   ]);
   const error = profileRes.error || subjectsRes.error || membersRes.error || challengesRes.error;
@@ -142,6 +143,8 @@ function render() {
   document.querySelectorAll('[data-accept-challenge]').forEach((button) => button.addEventListener('click', () => acceptChallenge(button.dataset.acceptChallenge)));
   document.querySelectorAll('[data-winner]').forEach((button) => button.addEventListener('click', () => settleChallenge(button.dataset.winner, button.dataset.challenge)));
   $('#add-subject')?.addEventListener('submit', addSubject);
+  document.querySelectorAll('[data-admin-section]').forEach((button) => button.addEventListener('click', () => { adminSection = button.dataset.adminSection; render(); }));
+  document.querySelectorAll('[data-save-member]').forEach((form) => form.addEventListener('submit', saveMember));
 }
 
 function avatar(userData, sizeClass='') {
@@ -211,17 +214,58 @@ function renderLeaderboard() {
 function renderAdmin() {
   const active = challenges.filter((c) => c.status === 'accepted');
   const pending = challenges.filter((c) => c.status === 'pending');
-  return `<section class="admin-grid">
-    <div class="panel"><div class="section-label">MATIÈRES</div><h2>Ajouter une matière</h2><form id="add-subject" class="stack-form"><input name="name" required maxlength="50" placeholder="Ex. Mathématiques"><button class="primary-btn">Ajouter</button></form></div>
-    <div class="panel"><div class="section-label">SUIVI</div><h2>Défis en attente</h2><p class="muted">${pending.length} défi(s) attendent que l’adversaire accepte. ${active.length} défi(s) accepté(s) attendent un résultat.</p></div>
-    <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">VALIDATION DES RÉSULTATS</div><h2>Défis à clôturer</h2></div><span class="tag">${active.length} à valider</span></div>
-      <p class="muted">Après le résultat, sélectionne le gagnant. Le défi sera retiré des défis ouverts et conservé dans l’historique.</p>
-      <div class="challenge-list">${active.length ? active.map((c) => challengeCard(c,true)).join('') : '<div class="empty">Rien à clôturer. Profite du calme, le prochain DS arrive.</div>'}</div>
+  const memberPanel = `
+    <section class="panel wide-admin">
+      <div class="panel-head"><div><div class="section-label">GESTION DES COMPTES</div><h2>Les membres de SUP-5</h2></div><span class="tag">${members.length} membre(s)</span></div>
+      <p class="muted">Modifie les pseudos et les rôles. Réserve le rôle administrateur aux personnes de confiance.</p>
+      <div class="member-management">
+        ${members.map((m) => `<form class="member-manage-row" data-save-member="${m.id}">
+          <div class="member-manage-person">${avatar(m)}<div><b>${esc(m.username)}</b><small>${m.id === user.id ? 'Ton compte' : (m.role === 'admin' ? 'Administrateur' : 'Membre')}</small></div></div>
+          <label><span>Pseudo</span><input name="username" value="${esc(m.username)}" minlength="2" maxlength="24" required></label>
+          <label><span>Rôle</span><select name="role"><option value="user" ${m.role !== 'admin' ? 'selected' : ''}>Membre</option><option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Administrateur</option></select></label>
+          <button class="small-btn" type="submit">Enregistrer</button>
+        </form>`).join('') || '<div class="empty">Aucun membre.</div>'}
+      </div>
+    </section>`;
+  const moderationPanel = `
+    <div class="admin-grid">
+      <div class="panel"><div class="section-label">MATIÈRES</div><h2>Ajouter une matière</h2><form id="add-subject" class="stack-form"><input name="name" required maxlength="50" placeholder="Ex. Mathématiques"><button class="primary-btn">Ajouter</button></form></div>
+      <div class="panel"><div class="section-label">SUIVI</div><h2>Défis en attente</h2><p class="muted">${pending.length} défi(s) attendent que l’adversaire accepte. ${active.length} défi(s) accepté(s) attendent un résultat.</p></div>
+      <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">VALIDATION DES RÉSULTATS</div><h2>Défis à clôturer</h2></div><span class="tag">${active.length} à valider</span></div>
+        <p class="muted">Après le résultat, sélectionne le gagnant. Le défi sera retiré des défis ouverts et conservé dans l’historique.</p>
+        <div class="challenge-list">${active.length ? active.map((c) => challengeCard(c,true)).join('') : '<div class="empty">Rien à clôturer. Profite du calme, le prochain DS arrive.</div>'}</div>
+      </div>
+      <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">TOUS LES DÉFIS</div><h2>Historique de modération</h2></div></div>
+        <div class="challenge-list">${challenges.filter((c) => c.status === 'settled').slice(0,20).map((c) => challengeCard(c)).join('') || '<div class="empty">Pas encore de légende SUP-5. Tout reste à écrire.</div>'}</div>
+      </div>
+    </div>`;
+  return `<section class="admin-area-page">
+    <div class="admin-subtabs">
+      <button class="${adminSection === 'defis' ? 'active' : ''}" data-admin-section="defis">Modération des défis</button>
+      <button class="${adminSection === 'membres' ? 'active' : ''}" data-admin-section="membres">Membres (${members.length})</button>
     </div>
-    <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">TOUS LES DÉFIS</div><h2>Historique de modération</h2></div></div>
-      <div class="challenge-list">${challenges.filter((c) => c.status === 'settled').slice(0,20).map((c) => challengeCard(c)).join('') || '<div class="empty">Pas encore de légende SUP-5. Tout reste à écrire.</div>'}</div>
-    </div>
+    ${adminSection === 'membres' ? memberPanel : moderationPanel}
   </section>`;
+}
+
+async function saveMember(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const memberId = form.dataset.saveMember;
+  const username = String(data.get('username') || '').trim();
+  const role = String(data.get('role') || 'user');
+  const button = form.querySelector('button[type="submit"]');
+  if (username.length < 2 || username.length > 24) return notify('Le pseudo doit contenir entre 2 et 24 caractères.');
+  if (button) { button.disabled = true; button.textContent = 'Enregistrement…'; }
+  const { error } = await supabase.rpc('admin_update_member', {p_user_id:memberId,p_username:username,p_role:role});
+  if (error) {
+    if (button) { button.disabled = false; button.textContent = 'Enregistrer'; }
+    return notify(error.message);
+  }
+  adminSection = 'membres';
+  await loadData();
+  notify('Membre mis à jour.');
 }
 
 async function createChallenge(event) {
