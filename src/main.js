@@ -95,7 +95,7 @@ function renderAuth() {
     let result;
     if (authMode === 'signup') {
       if (!username || username.length < 2) { setBusy(false); return notify('Choisis un pseudo de 2 caractères minimum.'); }
-      result = await supabase.auth.signUp({ email, password, options: { data: { username } } });
+      result = await supabase.auth.signUp({ email, password, options: { data: { username }, emailRedirectTo: window.location.origin } });
       if (!result.error && !result.data.session) {
         setBusy(false);
         return notify('Compte créé. Vérifie ta boîte mail pour confirmer ton adresse, puis connecte-toi.');
