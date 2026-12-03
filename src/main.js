@@ -125,7 +125,7 @@ function render() {
   }
   if (!user || !profile) { renderAuth(); return; }
   const isAdmin = ['admin','superadmin'].includes(profile.role);
-  const tabs = [['defis','Défis'],['historique','Mes défis'],['classement-general','Classement']];
+  const tabs = [['defis','Défis'],['historique','Tous les défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
     <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
@@ -204,9 +204,10 @@ function renderChallenges() {
 }
 
 function renderMyChallenges() {
-  const mine = challenges.filter((c) => c.challenger_id === user.id || c.opponent_id === user.id);
-  return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TES DÉFIS</div><h2>Historique personnel</h2></div><span class="tag">${mine.length} défi(s)</span></div>
-    <div class="challenge-list">${mine.length ? mine.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi à ton actif. Tu révises vraiment ou tu bluffes ?</div>'}</div>
+  const all = challenges;
+  return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TOUTE LA CLASSE</div><h2>Historique de tous les défis</h2></div><span class="tag">${all.length} défi(s)</span></div>
+    <p class="muted">Retrouve les défis lancés par tous les membres, leur état et leurs résultats.</p>
+    <div class="challenge-list">${all.length ? all.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi pour le moment.</div>'}</div>
   </section>`;
 }
 
