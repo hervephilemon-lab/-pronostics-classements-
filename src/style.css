@@ -62,3 +62,19 @@
 .opponent-choice-name{flex:1;color:#e5ebfa;font-size:13px;font-weight:600}
 .opponent-choice-check{opacity:0;color:#aebeff;font-weight:800}
 .opponent-choice:has(input:checked) .opponent-choice-check{opacity:1}
+
+/* Administration sub-tabs and member moderation */
+.admin-area-page{display:grid;gap:16px}
+.admin-subtabs{display:flex;gap:7px;padding:5px;background:#111a2e;border:1px solid #ffffff12;border-radius:11px;width:max-content;max-width:100%}
+.admin-subtabs button{border:0;background:transparent;color:#9aa9c7;padding:11px 16px;border-radius:8px;font:600 12px 'DM Sans';cursor:pointer}
+.admin-subtabs button.active{background:#29385f;color:#e1e8ff}
+.member-management{display:grid;gap:10px;margin-top:18px}
+.member-manage-row{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(130px,1fr) minmax(120px,.7fr) auto;align-items:end;gap:12px;padding:13px 0;border-bottom:1px solid #ffffff12}
+.member-manage-person{display:flex;align-items:center;gap:10px;min-width:0;align-self:center}
+.member-manage-person>div{display:grid;gap:4px;min-width:0}
+.member-manage-person b{font-size:12px;overflow-wrap:anywhere}
+.member-manage-person small,.member-manage-row label span{font-size:10px;color:#8291ad}
+.member-manage-row label{display:grid;gap:6px}
+.member-manage-row input,.member-manage-row select{width:100%;min-width:0;background:#0d1629;border:1px solid #33415e;border-radius:7px;padding:9px;color:#f4f6fb;font:12px 'DM Sans'}
+.member-manage-row .small-btn{min-height:36px}
+@media(max-width:760px){.admin-subtabs{width:100%}.admin-subtabs button{flex:1;padding:10px 8px;font-size:10px}.member-manage-row{grid-template-columns:1fr 1fr;gap:10px}.member-manage-person{grid-column:1/-1}.member-manage-row .small-btn{grid-column:1/-1;width:100%}}
