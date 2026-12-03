@@ -244,7 +244,7 @@ function renderAdmin() {
         <div class="challenge-list">${active.length ? active.map((c) => challengeCard(c,true)).join('') : '<div class="empty">Rien à clôturer. Profite du calme, le prochain DS arrive.</div>'}</div>
       </div>
       <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">TOUS LES DÉFIS</div><h2>Historique de modération</h2></div></div>
-        <div class="challenge-list">${challenges.filter((c) => c.status === 'settled').slice(0,20).map((c) => challengeCard(c)).join('') || '<div class="empty">Pas encore de légende SUP-5. Tout reste à écrire.</div>'}</div>
+        <div class="challenge-list">${challenges.slice(0,20).map((c) => challengeCard(c,true)).join('') || '<div class="empty">Aucun défi pour le moment.</div>'}</div>
       </div>
     </div>`;
   return `<section class="admin-area-page">
