@@ -185,11 +185,11 @@ function challengeCard(c, adminMode=false) {
 }
 
 function renderChallenges() {
-  const open = challenges.filter((c) => ['pending','accepted'].includes(c.status));
+  const open = challenges.filter((c) => ['pending','accepted'].includes(c.status) && (c.challenger_id === user.id || c.opponent_id === user.id));
   const opponents = members.filter((m) => m.id !== user.id);
   return `<section class="content-grid challenge-layout">
-    <div class="panel"><div class="panel-head"><div><div class="section-label">DÉFIS EN COURS</div><h2>Toutes les matières</h2></div><span class="tag">${open.length} défi(s)</span></div>
-      <div class="challenge-list">${open.length ? open.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi pour l’instant. Les minorants attendent leur heure de gloire ?</div>'}</div>
+    <div class="panel"><div class="panel-head"><div><div class="section-label">MES DÉFIS EN COURS</div><h2>Mes paris</h2></div><span class="tag">${open.length} défi(s)</span></div>
+      <div class="challenge-list">${open.length ? open.map((c) => challengeCard(c)).join('') : '<div class="empty">Tu n’as aucun pari en cours. Lance un défi ou attends qu’un camarade te défie.</div>'}</div>
     </div>
     <aside class="panel bet-panel"><div class="section-label">LANCER UN DÉFI</div><h2>Défie un camarade</h2><p class="muted">Choisis d’abord la matière, puis ton adversaire, une question et un objet. Ton adversaire devra miser exactement le même objet pour accepter.</p>
       ${opponents.length && subjects.length ? `<form id="create-challenge" class="stack-form">
