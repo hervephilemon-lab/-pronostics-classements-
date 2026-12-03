@@ -9,3 +9,31 @@
 .profile-avatar-upload{width:36px;height:36px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#364a7b;border:1px solid #8299f5;color:#e5ebff;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0}
 .profile-avatar-upload img{width:100%;height:100%;object-fit:cover}
 .avatar-photo{object-fit:cover;display:block}
+
+
+/* SUP-5 two-player item challenges */
+.form-label{font-size:11px;color:#9eacc9;font-weight:600;margin-top:5px}
+.stack-form select{width:100%;background:#0d1629;border:1px solid #33415e;border-radius:8px;padding:12px;color:#f4f6fb;font:13px 'DM Sans'}
+.challenge-layout{align-items:start}
+.challenge-list{display:grid;gap:12px}
+.challenge-card{border:1px solid #ffffff14;background:#101a2d;border-radius:12px;padding:15px}
+.challenge-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.challenge-status{font-size:10px;color:#aab8d5;background:#29334a;border-radius:20px;padding:6px 9px}
+.challenge-status.accepted{color:#a7e6cb;background:#194335}
+.challenge-status.settled{color:#d2c2ff;background:#392c57}
+.challenge-card h3{font:700 15px Manrope,sans-serif;line-height:1.45;margin:0 0 15px}
+.challenge-players{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;gap:8px}
+.challenge-players>div{display:grid;grid-template-columns:35px 1fr;align-items:center;column-gap:8px;min-width:0}
+.challenge-players .avatar{grid-row:span 2}
+.challenge-players b{font-size:11px;overflow-wrap:anywhere}
+.challenge-players small{font-size:9px;color:#8291ad}
+.versus{text-align:center;color:#8da5ff;font-size:10px;font-weight:800}
+.stake-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;margin-top:12px;border-top:1px solid #ffffff10;color:#8f9db8;font-size:10px}
+.stake-line b{color:#e6d4a3;font-size:12px;text-align:right}
+.challenge-card>.primary-btn{width:100%;margin-top:7px}
+.challenge-result{margin-top:10px;padding:11px;background:#1a3b34;border:1px solid #39745e;border-radius:8px;color:#a9e8cb;font-size:11px;line-height:1.6}
+.admin-winner{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:12px;padding-top:12px;border-top:1px solid #ffffff12}
+.admin-winner span{font-size:10px;color:#9eacc9;width:100%}
+.admin-winner .small-btn{flex:1}
+.avatar-photo{width:35px;height:35px;border-radius:11px;object-fit:cover}
+@media(max-width:760px){.challenge-players{grid-template-columns:1fr 24px 1fr}.stake-line{align-items:flex-start;flex-direction:column}.stake-line b{text-align:left}}
