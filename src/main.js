@@ -121,7 +121,7 @@ function render() {
   }
   if (!user || !profile) { renderAuth(); return; }
   const subject = subjects.find((s) => s.id === subjectId);
-  const isAdmin = profile.role === 'admin';
+  const isAdmin = ['admin','superadmin'].includes(profile.role);
   const tabs = [['defis','Défis'],['historique','Mes défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
@@ -220,9 +220,9 @@ function renderAdmin() {
       <p class="muted">Modifie les pseudos et les rôles. Réserve le rôle administrateur aux personnes de confiance.</p>
       <div class="member-management">
         ${members.map((m) => `<form class="member-manage-row" data-save-member="${m.id}">
-          <div class="member-manage-person">${avatar(m)}<div><b>${esc(m.username)}</b><small>${m.id === user.id ? 'Ton compte' : (m.role === 'admin' ? 'Administrateur' : 'Membre')}</small></div></div>
+          <div class="member-manage-person">${avatar(m)}<div><b>${esc(m.username)}</b><small>${m.id === user.id ? 'Ton compte' : (m.role === 'superadmin' ? 'Superadministrateur' : m.role === 'admin' ? 'Administrateur' : 'Membre')}</small></div></div>
           <label><span>Pseudo</span><input name="username" value="${esc(m.username)}" minlength="2" maxlength="24" required></label>
-          <label><span>Rôle</span><select name="role"><option value="user" ${m.role !== 'admin' ? 'selected' : ''}>Membre</option><option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Administrateur</option></select></label>
+          <label><span>Rôle</span><select name="role"><option value="user" ${m.role !== 'admin' ? 'selected' : ''}>Membre</option><option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Administrateur</option>${profile.role === 'superadmin' ? `<option value="superadmin" ${m.role === 'superadmin' ? 'selected' : ''}>Superadministrateur</option>` : ''}</select></label>
           <button class="small-btn" type="submit">Enregistrer</button>
         </form>`).join('') || '<div class="empty">Aucun membre.</div>'}
       </div>
@@ -257,6 +257,7 @@ async function saveMember(event) {
   const role = String(data.get('role') || 'user');
   const button = form.querySelector('button[type="submit"]');
   if (username.length < 2 || username.length > 24) return notify('Le pseudo doit contenir entre 2 et 24 caractères.');
+  if (role === 'superadmin' && profile.role !== 'superadmin') return notify('Seul le superadministrateur peut attribuer ce rôle.');
   if (button) { button.disabled = true; button.textContent = 'Enregistrement…'; }
   const { error } = await supabase.rpc('admin_update_member', {p_user_id:memberId,p_username:username,p_role:role});
   if (error) {
