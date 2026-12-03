@@ -50,7 +50,7 @@ function renderAuth() {
   $('#app').innerHTML = `
     <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><span class="credit-pill">DÉFIS ENTRE ÉTUDIANTS</span></header>
     <main>
-      <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS</div><h1>Qui relèvera <span>le défi&nbsp;?</span></h1><p>Rejoins tes camarades et lance des défis entre deux joueurs.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
+      <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS</div><h1>Qui relèvera <span>le défi&nbsp;?</span></h1><p>La prépa te prend tes nuits. SUP-5 peut au moins te faire gagner des bonbons.</p><div class="demo-note">SUP-5 · ICI, LES BONBONS VALENT PLUS QUE LES ECTS</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
       <section class="panel auth-panel">
         <div class="tabs auth-tabs"><button class="active" data-auth-tab="login">Connexion</button><button data-auth-tab="signup">Créer un compte</button></div>
@@ -124,9 +124,9 @@ function render() {
   const tabs = [['defis','Défis'],['historique','Mes défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><label class="profile-avatar-upload" title="Changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span>${esc(profile.username.slice(0,1).toUpperCase())}</span>`}<input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><label class="profile-avatar-upload" title="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
     <main>
-      <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE ÉTUDIANTS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Défie un camarade sur une matière. Deux joueurs, un objet en jeu, un gagnant désigné par l’administrateur.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
+      <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE ÉTUDIANTS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Deux cerveaux (plus ou moins frais), une matière et un objet en jeu. Que le meilleur survive au prochain DS.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
       <section class="subject-row"><div><div class="section-label">MATIÈRE</div><div class="subject-select-wrap"><select id="subject-select">${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}</option>`).join('')}</select><span>⌄</span></div></div><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
       ${tab==='defis' ? renderChallenges(subject) : tab==='historique' ? renderMyChallenges() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
@@ -179,13 +179,13 @@ function renderChallenges(subject) {
   const opponents = members.filter((m) => m.id !== user.id);
   return `<section class="content-grid challenge-layout">
     <div class="panel"><div class="panel-head"><div><div class="section-label">DÉFIS DISPONIBLES</div><h2>${esc(subject.name)}</h2></div><span class="tag">${open.length} défi(s)</span></div>
-      <div class="challenge-list">${open.length ? open.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi pour cette matière. Lance le premier !</div>'}</div>
+      <div class="challenge-list">${open.length ? open.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi pour l’instant. Les minorants attendent leur heure de gloire ?</div>'}</div>
     </div>
     <aside class="panel bet-panel"><div class="section-label">LANCER UN DÉFI</div><h2>Défie un camarade</h2><p class="muted">Choisis un adversaire, une question et un objet. Ton adversaire devra miser exactement le même objet pour accepter.</p>
       ${opponents.length ? `<form id="create-challenge" class="stack-form">
         <label class="form-label">Ton adversaire</label><select name="opponent_id" required>${opponents.map((m) => `<option value="${m.id}">${esc(m.username)}</option>`).join('')}</select>
-        <label class="form-label">Le défi</label><input name="title" required minlength="4" maxlength="180" placeholder="Ex. Qui aura la meilleure note au prochain contrôle ?">
-        <label class="form-label">Objet misé par chacun</label><input name="stake_item" required minlength="2" maxlength="100" placeholder="Ex. 1 paquet de bonbons">
+        <label class="form-label">Le défi</label><input name="title" required minlength="4" maxlength="180" placeholder="Ex. Qui survivra le mieux au prochain DS ?">
+        <label class="form-label">Objet misé par chacun</label><input name="stake_item" required minlength="2" maxlength="100" placeholder="Ex. 1 paquet de bonbons (pas les Haribo du prof)">
         <button class="primary-btn block-btn" type="submit">Envoyer le défi</button>
       </form>` : '<div class="empty">Il faut au moins un autre utilisateur inscrit pour lancer un défi.</div>'}
     </aside>
@@ -195,7 +195,7 @@ function renderChallenges(subject) {
 function renderMyChallenges() {
   const mine = challenges.filter((c) => c.challenger_id === user.id || c.opponent_id === user.id);
   return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TES DÉFIS</div><h2>Historique personnel</h2></div><span class="tag">${mine.length} défi(s)</span></div>
-    <div class="challenge-list">${mine.length ? mine.map((c) => challengeCard(c)).join('') : '<div class="empty">Tu n’as pas encore de défi. Lance-en un !</div>'}</div>
+    <div class="challenge-list">${mine.length ? mine.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi à ton actif. Tu révises vraiment ou tu bluffes ?</div>'}</div>
   </section>`;
 }
 
@@ -215,10 +215,10 @@ function renderAdmin() {
     <div class="panel"><div class="section-label">SUIVI</div><h2>Défis en attente</h2><p class="muted">${pending.length} défi(s) attendent que l’adversaire accepte. ${active.length} défi(s) accepté(s) attendent un résultat.</p></div>
     <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">VALIDATION DES RÉSULTATS</div><h2>Défis à clôturer</h2></div><span class="tag">${active.length} à valider</span></div>
       <p class="muted">Après le résultat, sélectionne le gagnant. Le défi sera retiré des défis ouverts et conservé dans l’historique.</p>
-      <div class="challenge-list">${active.length ? active.map((c) => challengeCard(c,true)).join('') : '<div class="empty">Aucun défi accepté à clôturer pour le moment.</div>'}</div>
+      <div class="challenge-list">${active.length ? active.map((c) => challengeCard(c,true)).join('') : '<div class="empty">Rien à clôturer. Profite du calme, le prochain DS arrive.</div>'}</div>
     </div>
     <div class="panel wide-admin"><div class="panel-head"><div><div class="section-label">TOUS LES DÉFIS</div><h2>Historique de modération</h2></div></div>
-      <div class="challenge-list">${challenges.filter((c) => c.status === 'settled').slice(0,20).map((c) => challengeCard(c)).join('') || '<div class="empty">Aucun défi clôturé.</div>'}</div>
+      <div class="challenge-list">${challenges.filter((c) => c.status === 'settled').slice(0,20).map((c) => challengeCard(c)).join('') || '<div class="empty">Pas encore de légende SUP-5. Tout reste à écrire.</div>'}</div>
     </div>
   </section>`;
 }
@@ -235,14 +235,14 @@ async function createChallenge(event) {
   });
   if (error) return notify(error.message);
   await loadData();
-  notify('Défi envoyé ! Il apparaîtra comme ouvert après acceptation.');
+  notify('Défi envoyé ! À ton adversaire de sortir de sa fiche de révision.');
 }
 
 async function acceptChallenge(id) {
   const { error } = await supabase.rpc('accept_challenge', {p_challenge_id:id});
   if (error) return notify(error.message);
   await loadData();
-  notify('Défi accepté ! Bonne chance.');
+  notify('Défi accepté ! Prépare tes neurones… et ton paquet de bonbons.');
 }
 
 async function settleChallenge(winnerId, challengeId) {
@@ -250,7 +250,7 @@ async function settleChallenge(winnerId, challengeId) {
   const { error } = await supabase.rpc('settle_challenge', {p_challenge_id:challengeId,p_winner_id:winnerId});
   if (error) return notify(error.message);
   await loadData();
-  notify('Résultat validé. Le défi a été clôturé.');
+  notify('Résultat validé ! Un gagnant, un perdant, et bientôt un paquet qui change de propriétaire.');
 }
 
 async function addSubject(event) {
@@ -286,12 +286,12 @@ async function uploadAvatar(event) {
   const { error } = await supabase.from('profiles').update({ avatar_url: avatarUrl }).eq('id', user.id);
   if (error) return notify(error.message);
   await loadData();
-  notify('Photo de profil mise à jour.');
+  notify('Photo mise à jour ! Même en prépa, on a le droit d’avoir du style.');
   event.target.value = '';
 }
 
 async function editProfile() {
-  const username = window.prompt('Ton pseudo :', profile.username);
+  const username = window.prompt('Ton pseudo (sans matricule de prépa) :', profile.username);
   if (username === null) return;
   const value = username.trim();
   if (value.length < 2 || value.length > 24) return notify('Le pseudo doit contenir entre 2 et 24 caractères.');
