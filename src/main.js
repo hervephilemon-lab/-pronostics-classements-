@@ -57,6 +57,7 @@ function renderAuth() {
         <div class="tabs auth-tabs"><button class="active" data-auth-tab="login">Connexion</button><button data-auth-tab="signup">Créer un compte</button></div>
         <form id="auth-form">
           <div id="username-field" class="field hidden"><label for="username">Ton pseudo</label><input id="username" minlength="2" maxlength="24" placeholder="Ex. Camille" autocomplete="nickname"></div>
+          <div id="class-answer-field" class="field hidden"><label for="class-answer">Question pour vérifier que tu es dans la classe : comment s’appelle notre professeur de maths ?</label><input id="class-answer" type="text" autocomplete="off" placeholder="Ta réponse"></div>
           <div class="field"><label for="email">Adresse e-mail</label><input id="email" type="email" required autocomplete="email" placeholder="toi@exemple.fr"></div>
           <div class="field"><label for="password">Mot de passe</label><input id="password" type="password" minlength="6" required autocomplete="current-password" placeholder="6 caractères minimum"></div>
           <button class="primary-btn block-btn" type="submit">Se connecter</button>
@@ -70,6 +71,7 @@ function renderAuth() {
     authMode = button.dataset.authTab;
     document.querySelectorAll('[data-auth-tab]').forEach((b) => b.classList.toggle('active', b === button));
     $('#username-field').classList.toggle('hidden', authMode !== 'signup');
+    $('#class-answer-field').classList.toggle('hidden', authMode !== 'signup');
     $('#password').autocomplete = authMode === 'signup' ? 'new-password' : 'current-password';
     $('#auth-form button[type="submit"]').textContent = authMode === 'signup' ? 'Créer mon compte' : 'Se connecter';
   }));
@@ -82,7 +84,9 @@ function renderAuth() {
     let result;
     if (authMode === 'signup') {
       if (!username || username.length < 2) { setBusy(false); return notify('Choisis un pseudo de 2 caractères minimum.'); }
-      result = await supabase.auth.signUp({ email, password, options: { data: { username }, emailRedirectTo: window.location.origin } });
+      const classAnswer = ($('#class-answer')?.value || '').trim().toLocaleLowerCase('fr');
+      if (classAnswer !== 'vincente') { setBusy(false); return notify('Mauvaise réponse à la question réservée aux membres de la classe.'); }
+      result = await supabase.auth.signUp({ email, password, options: { data: { username, class_answer: $('#class-answer').value }, emailRedirectTo: window.location.origin } });
       if (!result.error && !result.data.session) {
         setBusy(false);
         return notify('Compte créé. Vérifie ta boîte mail pour confirmer ton adresse, puis connecte-toi.');
@@ -140,6 +144,7 @@ function render() {
   $('#create-challenge')?.addEventListener('submit', createChallenge);
   document.querySelectorAll('[data-accept-challenge]').forEach((button) => button.addEventListener('click', () => acceptChallenge(button.dataset.acceptChallenge)));
   document.querySelectorAll('[data-winner]').forEach((button) => button.addEventListener('click', () => settleChallenge(button.dataset.winner, button.dataset.challenge)));
+  document.querySelectorAll('[data-delete-challenge]').forEach((button) => button.addEventListener('click', () => deleteChallenge(button.dataset.deleteChallenge, button)));
   $('#add-subject')?.addEventListener('submit', addSubject);
   document.querySelectorAll('[data-admin-section]').forEach((button) => button.addEventListener('click', () => { adminSection = button.dataset.adminSection; render(); }));
   document.querySelectorAll('[data-save-member]').forEach((form) => form.addEventListener('submit', saveMember));
@@ -167,12 +172,15 @@ function challengeCard(c, adminMode=false) {
   const admin = adminMode && c.status === 'accepted'
     ? `<div class="admin-winner"><span>Choisir le gagnant :</span><button class="small-btn" data-winner="${c.challenger_id}" data-challenge="${c.id}">${esc(challenger)}</button><button class="small-btn" data-winner="${c.opponent_id}" data-challenge="${c.id}">${esc(opponent)}</button></div>`
     : '';
+  const deleteAction = adminMode && profile.role === 'superadmin'
+    ? `<button class="danger-btn" type="button" data-delete-challenge="${c.id}">Supprimer ce défi</button>`
+    : '';
   return `<article class="challenge-card">
     <div class="challenge-top"><span class="tag">${esc(c.subjects?.name || 'Matière')}</span><span class="challenge-status ${c.status}">${statusText}</span></div>
     <h3>${esc(c.title)}</h3>
     <div class="challenge-players"><div>${avatar(c.challenger)}<b>${esc(challenger)}</b><small>Propose le défi</small></div><span class="versus">VS</span><div>${avatar(c.opponent)}<b>${esc(opponent)}</b><small>Adversaire</small></div></div>
     <div class="stake-line"><span>Objet mis en jeu par chacun</span><b>🎁 ${esc(c.stake_item)}</b></div>
-    ${accept}${result}${admin}
+    ${accept}${result}${admin}${deleteAction}
   </article>`;
 }
 
@@ -246,6 +254,21 @@ function renderAdmin() {
     </div>
     ${adminSection === 'membres' ? memberPanel : moderationPanel}
   </section>`;
+}
+
+async function deleteChallenge(challengeId, button) {
+  const confirmed = window.confirm('Supprimer définitivement ce défi ? Il disparaîtra aussi de l’historique. Cette action est irréversible.');
+  if (!confirmed) return;
+  button.disabled = true;
+  button.textContent = 'Suppression…';
+  const { error } = await supabase.rpc('delete_challenge', { p_challenge_id: challengeId });
+  if (error) {
+    button.disabled = false;
+    button.textContent = 'Supprimer ce défi';
+    return notify(error.message || 'Impossible de supprimer ce défi.');
+  }
+  await loadData();
+  notify('Défi supprimé.');
 }
 
 async function deleteMember(memberId, username, button) {
