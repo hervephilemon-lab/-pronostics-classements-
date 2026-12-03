@@ -184,7 +184,7 @@ function renderChallenges(subject) {
     </div>
     <aside class="panel bet-panel"><div class="section-label">LANCER UN DÉFI</div><h2>Défie un camarade</h2><p class="muted">Choisis un adversaire, une question et un objet. Ton adversaire devra miser exactement le même objet pour accepter.</p>
       ${opponents.length ? `<form id="create-challenge" class="stack-form">
-        <label class="form-label">Ton adversaire</label><select name="opponent_id" required>${opponents.map((m) => `<option value="${m.id}">${esc(m.username)}</option>`).join('')}</select>
+        <label class="form-label">Ton adversaire</label><div class="opponent-picker">${opponents.map((m, i) => `<label class="opponent-choice"><input type="radio" name="opponent_id" value="${m.id}" ${i === 0 ? 'checked' : ''} required><span class="opponent-choice-avatar">${avatar(m)}</span><span class="opponent-choice-name">${esc(m.username)}</span><span class="opponent-choice-check">✓</span></label>`).join('')}</div>
         <label class="form-label">Le défi</label><input name="title" required minlength="4" maxlength="180" placeholder="Ex. Qui survivra le mieux au prochain DS ?">
         <label class="form-label">Objet misé par chacun</label><input name="stake_item" required minlength="2" maxlength="100" placeholder="Ex. 1 paquet de bonbons (pas les Haribo du prof)">
         <button class="primary-btn block-btn" type="submit">Envoyer le défi</button>
