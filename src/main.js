@@ -15,6 +15,8 @@ let subjectId = '';
 let tab = 'classement';
 let notice = '';
 let busy = false;
+let authMode = 'login';
+let realtimeChannel = null;
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -76,12 +78,12 @@ function renderAuth() {
       </section>
       <footer><span>Pronostique Classements</span><span>Jeu entre étudiants · Crédits fictifs</span></footer>
     </main>`;
-  let mode = 'login';
+  authMode = 'login';
   document.querySelectorAll('[data-auth-tab]').forEach((button) => button.addEventListener('click', () => {
-    mode = button.dataset.authTab;
+    authMode = button.dataset.authTab;
     document.querySelectorAll('[data-auth-tab]').forEach((b) => b.classList.toggle('active', b === button));
-    $('#username-field').classList.toggle('hidden', mode !== 'signup');
-    $('#password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+    $('#username-field').classList.toggle('hidden', authMode !== 'signup');
+    $('#password').autocomplete = authMode === 'signup' ? 'new-password' : 'current-password';
     $('#auth-form button[type="submit"]').textContent = mode === 'signup' ? 'Créer mon compte' : 'Se connecter';
   }));
   $('#auth-form').addEventListener('submit', async (event) => {
@@ -91,7 +93,7 @@ function renderAuth() {
     const username = $('#username')?.value.trim();
     setBusy(true);
     let result;
-    if (mode === 'signup') {
+    if (authMode === 'signup') {
       if (!username || username.length < 2) { setBusy(false); return notify('Choisis un pseudo de 2 caractères minimum.'); }
       result = await supabase.auth.signUp({ email, password, options: { data: { username } } });
       if (!result.error && !result.data.session) {
@@ -113,7 +115,17 @@ function renderAuth() {
 function setBusy(value) {
   busy = value;
   const button = $('#auth-form button[type="submit"]');
-  if (button) { button.disabled = value; button.textContent = value ? 'Patiente…' : (button.textContent.includes('Créer') ? 'Créer mon compte' : 'Se connecter'); }
+  if (button) { button.disabled = value; button.textContent = value ? 'Patiente…' : (authMode === 'signup' ? 'Créer mon compte' : 'Se connecter'); }
+}
+
+function ensureRealtime() {
+  if (!user || realtimeChannel) return;
+  realtimeChannel = supabase.channel('pronostique-classements-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => loadData())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'subjects' }, () => loadData())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'participants' }, () => loadData())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bets' }, () => loadData())
+    .subscribe();
 }
 
 function render() {
@@ -251,12 +263,16 @@ async function init() {
   supabase.auth.onAuthStateChange((_event, session) => {
     user = session?.user || null;
     profile = null;
-    if (user) window.setTimeout(() => loadData(), 0);
-    else render();
+    if (user) window.setTimeout(async () => { await loadData(); ensureRealtime(); }, 0);
+    else {
+      if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+      render();
+    }
   });
   const { data } = await supabase.auth.getSession();
   user = data.session?.user || null;
-  if (user) await loadData();
+  if (user) { await loadData(); ensureRealtime(); }
   else render();
 }
 init();
