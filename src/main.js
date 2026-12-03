@@ -143,6 +143,7 @@ function render() {
   $('#add-subject')?.addEventListener('submit', addSubject);
   document.querySelectorAll('[data-admin-section]').forEach((button) => button.addEventListener('click', () => { adminSection = button.dataset.adminSection; render(); }));
   document.querySelectorAll('[data-save-member]').forEach((form) => form.addEventListener('submit', saveMember));
+  document.querySelectorAll('[data-delete-member]').forEach((button) => button.addEventListener('click', () => deleteMember(button.dataset.deleteMember, button.dataset.memberName, button)));
 }
 
 function avatar(userData, sizeClass='') {
@@ -215,13 +216,14 @@ function renderAdmin() {
   const memberPanel = `
     <section class="panel wide-admin">
       <div class="panel-head"><div><div class="section-label">GESTION DES COMPTES</div><h2>Les membres de SUP-5</h2></div><span class="tag">${members.length} membre(s)</span></div>
-      <p class="muted">Modifie les pseudos et les rôles. Réserve le rôle administrateur aux personnes de confiance.</p>
+      <p class="muted">Modifie les pseudos et les rôles. Seul le superadministrateur peut supprimer un compte.</p>
       <div class="member-management">
         ${members.map((m) => `<form class="member-manage-row" data-save-member="${m.id}">
           <div class="member-manage-person">${avatar(m)}<div><b>${esc(m.username)}</b><small>${m.id === user.id ? 'Ton compte' : (m.role === 'superadmin' ? 'Superadministrateur' : m.role === 'admin' ? 'Administrateur' : 'Membre')}</small></div></div>
           <label><span>Pseudo</span><input name="username" value="${esc(m.username)}" minlength="2" maxlength="24" ${profile.role !== 'superadmin' ? 'disabled title="Seul le superadministrateur peut modifier les pseudos"' : ''} required></label>
           ${m.role === 'superadmin' && m.id === user.id ? '<div class="member-role-fixed"><span>Rôle</span><b>👑 Superadministrateur</b></div>' : `<label><span>Rôle</span><select name="role"><option value="user" ${m.role === 'user' ? 'selected' : ''}>Membre</option><option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Administrateur</option>${profile.role === 'superadmin' ? `<option value="superadmin" ${m.role === 'superadmin' ? 'selected' : ''}>Superadministrateur</option>` : ''}</select></label>`}
           <button class="small-btn" type="submit">Enregistrer</button>
+          ${profile.role === 'superadmin' && m.id !== user.id && m.role !== 'superadmin' ? `<button class="danger-btn" type="button" data-delete-member="${m.id}" data-member-name="${esc(m.username)}">Supprimer le compte</button>` : ''}
         </form>`).join('') || '<div class="empty">Aucun membre.</div>'}
       </div>
     </section>`;
@@ -244,6 +246,22 @@ function renderAdmin() {
     </div>
     ${adminSection === 'membres' ? memberPanel : moderationPanel}
   </section>`;
+}
+
+async function deleteMember(memberId, username, button) {
+  const confirmed = window.confirm('Supprimer définitivement le compte de « ' + username + ' » ? Son profil et ses mises seront supprimés. Les défis passés seront conservés, mais le joueur apparaîtra comme compte supprimé. Cette action est irréversible.');
+  if (!confirmed) return;
+  button.disabled = true;
+  button.textContent = 'Suppression…';
+  const { data, error } = await supabase.functions.invoke('delete-member', { body: { user_id: memberId } });
+  if (error || data?.error) {
+    button.disabled = false;
+    button.textContent = 'Supprimer le compte';
+    return notify(data?.error || error.message || 'Impossible de supprimer ce compte.');
+  }
+  adminSection = 'membres';
+  await loadData();
+  notify('Le compte de ' + username + ' a été supprimé.');
 }
 
 async function saveMember(event) {
