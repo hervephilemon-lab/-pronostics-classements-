@@ -78,3 +78,8 @@
 .member-manage-row input,.member-manage-row select{width:100%;min-width:0;background:#0d1629;border:1px solid #33415e;border-radius:7px;padding:9px;color:#f4f6fb;font:12px 'DM Sans'}
 .member-manage-row .small-btn{min-height:36px}
 @media(max-width:760px){.admin-subtabs{width:100%}.admin-subtabs button{flex:1;padding:10px 8px;font-size:10px}.member-manage-row{grid-template-columns:1fr 1fr;gap:10px}.member-manage-person{grid-column:1/-1}.member-manage-row .small-btn{grid-column:1/-1;width:100%}}
+
+/* Suppression de compte réservée au superadministrateur */
+.danger-btn { border: 1px solid rgba(255,105,125,.45); background: rgba(190,45,70,.14); color: #ff9aa9; border-radius: 12px; padding: 10px 14px; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.danger-btn:hover { background: rgba(190,45,70,.25); }
+.danger-btn:disabled { opacity: .55; cursor: wait; }
