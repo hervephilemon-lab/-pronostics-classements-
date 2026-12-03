@@ -124,7 +124,7 @@ function render() {
   const tabs = [['defis','Défis'],['historique','Mes défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><label class="profile-avatar-upload" title="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
     <main>
       <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE ÉTUDIANTS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Deux cerveaux (plus ou moins frais), une matière et un objet en jeu. Que le meilleur survive au prochain DS.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
       <section class="subject-row"><div><div class="section-label">MATIÈRE</div><div class="subject-select-wrap"><select id="subject-select">${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}</option>`).join('')}</select><span>⌄</span></div></div><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
@@ -136,6 +136,7 @@ function render() {
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
   $('#logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; tab = 'defis'; render(); });
   $('#profile-btn').addEventListener('click', editProfile);
+  $('#avatar-trigger')?.addEventListener('click', () => $('#avatar-upload')?.click());
   $('#avatar-upload')?.addEventListener('change', uploadAvatar);
   $('#create-challenge')?.addEventListener('submit', createChallenge);
   document.querySelectorAll('[data-accept-challenge]').forEach((button) => button.addEventListener('click', () => acceptChallenge(button.dataset.acceptChallenge)));
@@ -263,31 +264,41 @@ async function addSubject(event) {
 }
 
 async function uploadAvatar(event) {
-  const file = event.target.files?.[0];
+  const input = event.target;
+  const file = input.files?.[0];
   if (!file) return;
   if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
-    event.target.value = '';
+    input.value = '';
     return notify('Choisis une image JPG, PNG ou WEBP.');
   }
   if (file.size > 3 * 1024 * 1024) {
-    event.target.value = '';
+    input.value = '';
     return notify('La photo doit faire 3 Mo maximum.');
   }
-  const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-  const path = `${user.id}/avatar.${extension}`;
-  const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, {
-    upsert: true,
-    contentType: file.type,
-    cacheControl: '3600'
-  });
-  if (uploadError) { event.target.value = ''; return notify(uploadError.message); }
-  const { data } = supabase.storage.from('avatars').getPublicUrl(path);
-  const avatarUrl = `${data.publicUrl}?t=${Date.now()}`;
-  const { error } = await supabase.from('profiles').update({ avatar_url: avatarUrl }).eq('id', user.id);
-  if (error) return notify(error.message);
-  await loadData();
-  notify('Photo mise à jour ! Même en prépa, on a le droit d’avoir du style.');
-  event.target.value = '';
+  const button = $('#avatar-trigger');
+  if (button) { button.disabled = true; button.classList.add('uploading'); }
+  try {
+    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = `${user.id}/avatar.${extension}`;
+    const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, {
+      upsert: true,
+      contentType: file.type,
+      cacheControl: '3600'
+    });
+    if (uploadError) throw uploadError;
+    const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+    const avatarUrl = `${data.publicUrl}?t=${Date.now()}`;
+    const { error } = await supabase.from('profiles').update({ avatar_url: avatarUrl }).eq('id', user.id);
+    if (error) throw error;
+    await loadData();
+    notify('Photo mise à jour ! Même en prépa, on a le droit d’avoir du style.');
+  } catch (error) {
+    console.error('Erreur photo de profil :', error);
+    notify(`Impossible d’enregistrer la photo : ${error.message || 'erreur inconnue'}`);
+  } finally {
+    if (button) { button.disabled = false; button.classList.remove('uploading'); }
+    input.value = '';
+  }
 }
 
 async function editProfile() {
