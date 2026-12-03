@@ -43,11 +43,11 @@ function notify(message) {
 async function loadData() {
   if (!supabase || !user) return;
   const [profileRes, subjectsRes, participantsRes, betsRes, leaderboardRes] = await Promise.all([
-    supabase.from('profiles').select('id,username,credits,role').eq('id', user.id).single(),
+    supabase.from('profiles').select('id,username,credits,role,avatar_url').eq('id', user.id).single(),
     supabase.from('subjects').select('id,name,status,created_at').order('name'),
     supabase.from('participants').select('id,subject_id,name,odds,final_rank,created_at').order('created_at'),
     supabase.from('bets').select('id,user_id,subject_id,participant_id,amount,odds,status,payout,created_at,profiles(username),participants(name),subjects(name)').order('created_at', { ascending: false }),
-    supabase.from('profiles').select('id,username,credits').order('credits', { ascending: false }).limit(50)
+    supabase.from('profiles').select('id,username,credits,avatar_url').order('credits', { ascending: false }).limit(50)
   ]);
   const error = profileRes.error || subjectsRes.error || participantsRes.error || betsRes.error || leaderboardRes.error;
   if (error) { notify(error.message); return; }
@@ -62,9 +62,9 @@ async function loadData() {
 
 function renderAuth() {
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">PC</span><span>PRONOSTIQUE <b>CLASSEMENTS</b></span></a><span class="credit-pill">CRÉDITS VIRTUELS</span></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><span class="credit-pill">CLASSEMENTS ENTRE ÉTUDIANTS</span></header>
     <main>
-      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Rejoins tes camarades, fais tes pronostics et tente de remporter le pot de crédits virtuels.</p><div class="demo-note">JEU GRATUIT · AUCUN ARGENT RÉEL</div></section>
+      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Rejoins tes camarades et pronostique sur les classements.</p><div class="demo-note">SUP-5 · LE JEU DES CLASSEMENTS</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
       <section class="panel auth-panel">
         <div class="tabs auth-tabs"><button class="active" data-auth-tab="login">Connexion</button><button data-auth-tab="signup">Créer un compte</button></div>
@@ -74,9 +74,9 @@ function renderAuth() {
           <div class="field"><label for="password">Mot de passe</label><input id="password" type="password" minlength="6" required autocomplete="current-password" placeholder="6 caractères minimum"></div>
           <button class="primary-btn block-btn" type="submit">Se connecter</button>
         </form>
-        <p class="muted center">Chaque compte reçoit 1 000 crédits fictifs à son inscription. Ils ne peuvent être ni achetés ni convertis en argent.</p>
+        <p class="muted center">Crée ton compte pour rejoindre les pronostics de ta classe.</p>
       </section>
-      <footer><span>Pronostique Classements</span><span>Jeu entre étudiants · Crédits fictifs</span></footer>
+      <footer><span>SUP-5</span><span>Jeu entre étudiants</span></footer>
     </main>`;
   authMode = 'login';
   document.querySelectorAll('[data-auth-tab]').forEach((button) => button.addEventListener('click', () => {
@@ -140,18 +140,19 @@ function render() {
   const tabs = [['classement','Pronostics'],['paris','Mes pronostics'],['classement-general','Classement général']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">PC</span><span>PRONOSTIQUE <b>CLASSEMENTS</b></span></a><div class="user-area"><span class="credit-pill">◈ ${credits(profile.credits)} crédits</span><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><label class="profile-avatar-upload" title="Changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span>${esc(profile.username.slice(0,1).toUpperCase())}</span>`}<input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
     <main>
-      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Fais tes pronostics sur tes camarades et partage le pot avec les gagnants.</p><div class="demo-note">CRÉDITS FICTIFS · SANS VALEUR MONÉTAIRE</div></section>
+      <section class="hero"><div class="eyebrow">LE JEU DES CLASSEMENTS</div><h1>Qui sera <span>premier&nbsp;?</span></h1><p>Fais tes pronostics sur tes camarades et partage le pot avec les gagnants.</p><div class="demo-note">SUP-5 · LE JEU DES CLASSEMENTS</div></section>
       <section class="subject-row"><div><div class="section-label">MATIÈRE</div><div class="subject-select-wrap"><select id="subject-select">${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}${s.status==='settled'?' · clôturé':''}</option>`).join('')}</select><span>⌄</span></div></div><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
       ${tab==='classement' ? renderPredictions(subject, people) : tab==='paris' ? renderMyBets() : tab==='classement-general' ? renderLeaderboard() : renderAdmin(subject, people)}
-      <footer><span>Pronostique Classements</span><span>Crédits fictifs · Aucun argent réel</span></footer>
+      <footer><span>SUP-5</span><span>Jeu entre étudiants</span></footer>
     </main>`;
   $('#subject-select').addEventListener('change', (event) => { subjectId = event.target.value; render(); });
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
   $('#logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; tab = 'classement'; render(); });
   $('#profile-btn').addEventListener('click', editProfile);
+  $('#avatar-upload')?.addEventListener('change', uploadAvatar);
   document.querySelectorAll('[data-bet]').forEach((button) => button.addEventListener('click', () => placeBet(button.dataset.bet)));
   $('#refresh')?.addEventListener('click', loadData);
   $('#add-subject')?.addEventListener('submit', addSubject);
@@ -184,7 +185,7 @@ function renderMyBets() {
 
 function renderLeaderboard() {
   return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TOUS LES JOUEURS</div><h2>Classement général</h2></div><span class="tag">Top ${leaderboard.length}</span></div>
-  ${leaderboard.length ? leaderboard.map((p,i) => `<div class="rank-row"><span class="rank-number">${String(i+1).padStart(2,'0')}</span><span class="avatar avatar-${i%5}">${esc(p.username.slice(0,1).toUpperCase())}</span><div class="person-name">${esc(p.username)}${p.id===user.id?'<small>Toi</small>':''}</div><b class="leader-credits">◈ ${credits(p.credits)}</b></div>`).join('') : '<div class="empty">Le classement apparaîtra dès les premières inscriptions.</div>'}</section>`;
+  ${leaderboard.length ? leaderboard.map((p,i) => `<div class="rank-row"><span class="rank-number">${String(i+1).padStart(2,'0')}</span>${p.avatar_url ? `<img class="avatar avatar-photo" src="${esc(p.avatar_url)}" alt="">` : `<span class="avatar avatar-${i%5}">${esc(p.username.slice(0,1).toUpperCase())}</span>`}<div class="person-name">${esc(p.username)}${p.id===user.id?'<small>Toi</small>':''}</div><b class="leader-credits">◈ ${credits(p.credits)}</b></div>`).join('') : '<div class="empty">Le classement apparaîtra dès les premières inscriptions.</div>'}</section>`;
 }
 
 function renderAdmin(subject, people) {
@@ -245,6 +246,35 @@ async function settleSubject() {
   const { error } = await supabase.rpc('settle_subject', { p_subject_id: subjectId });
   if (error) return notify(error.message);
   await loadData(); notify('Classement clôturé et crédits distribués.');
+}
+
+
+async function uploadAvatar(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
+    event.target.value = '';
+    return notify('Choisis une image JPG, PNG ou WEBP.');
+  }
+  if (file.size > 3 * 1024 * 1024) {
+    event.target.value = '';
+    return notify('La photo doit faire 3 Mo maximum.');
+  }
+  const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${user.id}/avatar.${extension}`;
+  const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, {
+    upsert: true,
+    contentType: file.type,
+    cacheControl: '3600'
+  });
+  if (uploadError) { event.target.value = ''; return notify(uploadError.message); }
+  const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+  const avatarUrl = `${data.publicUrl}?t=${Date.now()}`;
+  const { error } = await supabase.from('profiles').update({ avatar_url: avatarUrl }).eq('id', user.id);
+  if (error) return notify(error.message);
+  await loadData();
+  notify('Photo de profil mise à jour.');
+  event.target.value = '';
 }
 
 async function editProfile() {
