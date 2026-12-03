@@ -125,7 +125,7 @@ function render() {
   }
   if (!user || !profile) { renderAuth(); return; }
   const isAdmin = ['admin','superadmin'].includes(profile.role);
-  const tabs = [['defis','Défis'],['historique','Mes défis'],['tous-les-defis','Tous les défis'],['classement-general','Classement']];
+  const tabs = [['defis','Défis'],['historique','Mes défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
     <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
@@ -133,7 +133,7 @@ function render() {
       <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE FUTURS POLYTECHNICIENS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Deux cerveaux (plus ou moins frais), une matière et un objet en jeu. Que le meilleur survive au prochain DS.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
       <section class="subject-row"><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
-      ${tab==='defis' ? renderChallenges() : tab==='historique' ? renderMyChallenges() : tab==='tous-les-defis' ? renderAllChallenges() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
+      ${tab==='defis' ? renderChallenges() : tab==='historique' ? renderMyChallenges() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
       <footer><span>SUP-5</span><span>j’vous baise</span></footer>
     </main>`;
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
@@ -207,14 +207,6 @@ function renderMyChallenges() {
   const mine = challenges.filter((c) => c.challenger_id === user.id || c.opponent_id === user.id);
   return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TES DÉFIS</div><h2>Mes défis</h2></div><span class="tag">${mine.length} défi(s)</span></div>
     <div class="challenge-list">${mine.length ? mine.map((c) => challengeCard(c)).join('') : '<div class="empty">Tu n’as pas encore participé à un défi.</div>'}</div>
-  </section>`;
-}
-
-function renderAllChallenges() {
-  const all = challenges;
-  return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">TOUTE LA CLASSE</div><h2>Tous les défis</h2></div><span class="tag">${all.length} défi(s)</span></div>
-    <p class="muted">Retrouve les défis lancés par tous les membres, leur état et leurs résultats.</p>
-    <div class="challenge-list">${all.length ? all.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi pour le moment.</div>'}</div>
   </section>`;
 }
 
