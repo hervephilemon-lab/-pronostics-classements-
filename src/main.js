@@ -401,7 +401,82 @@ async function editProfile() {
   await loadData(); notify('Pseudo mis à jour.');
 }
 
-async function init() {
+async 
+let pullStartY = 0;
+let pullDistance = 0;
+let pullTracking = false;
+let pullRefreshing = false;
+let pullIndicator = null;
+
+function setupPullToRefresh() {
+  if (pullIndicator) return;
+  pullIndicator = document.createElement('div');
+  pullIndicator.className = 'pull-refresh-indicator';
+  pullIndicator.innerHTML = '<span class="pull-refresh-spinner"></span><span class="pull-refresh-label">Tirer pour actualiser</span>';
+  document.body.appendChild(pullIndicator);
+
+  document.addEventListener('touchstart', (event) => {
+    if (pullRefreshing || window.scrollY > 2 || event.touches.length !== 1) return;
+    if (event.target.closest('input,textarea,select,button,[contenteditable="true"]')) return;
+    pullStartY = event.touches[0].clientY;
+    pullDistance = 0;
+    pullTracking = true;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (event) => {
+    if (!pullTracking || pullRefreshing || event.touches.length !== 1) return;
+    const delta = event.touches[0].clientY - pullStartY;
+    if (delta <= 0 || window.scrollY > 2) {
+      pullTracking = false;
+      pullIndicator.style.transform = '';
+      return;
+    }
+    pullDistance = Math.min(delta * 0.55, 92);
+    pullIndicator.style.transform = `translate(-50%, ${Math.max(-54, pullDistance - 54)}px)`;
+    pullIndicator.classList.toggle('pull-ready', pullDistance >= 68);
+    if (pullDistance > 8) event.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('touchend', async () => {
+    if (!pullTracking) return;
+    pullTracking = false;
+    if (pullDistance < 68 || pullRefreshing) {
+      pullIndicator.style.transform = '';
+      pullIndicator.classList.remove('pull-ready');
+      return;
+    }
+    pullRefreshing = true;
+    pullIndicator.classList.add('is-refreshing');
+    pullIndicator.querySelector('.pull-refresh-label').textContent = 'Actualisation…';
+    pullIndicator.style.transform = 'translate(-50%, 12px)';
+    try {
+      if (user) await loadData();
+      else {
+        const { data } = await supabase.auth.getSession();
+        user = data.session?.user || null;
+        if (user) { await loadData(); ensureRealtime(); }
+        else render();
+      }
+    } finally {
+      window.setTimeout(() => {
+        pullRefreshing = false;
+        pullDistance = 0;
+        pullIndicator.classList.remove('is-refreshing', 'pull-ready');
+        pullIndicator.style.transform = '';
+        pullIndicator.querySelector('.pull-refresh-label').textContent = 'Tirer pour actualiser';
+      }, 450);
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchcancel', () => {
+    pullTracking = false;
+    pullDistance = 0;
+    pullIndicator.style.transform = '';
+    pullIndicator.classList.remove('pull-ready');
+  }, { passive: true });
+}
+
+function init() {
   if (!supabase) {
     render();
     return;
@@ -421,6 +496,7 @@ async function init() {
   if (user) { await loadData(); ensureRealtime(); }
   else render();
 }
+setupPullToRefresh();
 init();
 
 if ('serviceWorker' in navigator) {
