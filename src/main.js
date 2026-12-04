@@ -17,6 +17,8 @@ let notice = '';
 let busy = false;
 let authMode = 'login';
 let realtimeChannel = null;
+let myChallengeSort = 'recent';
+let allChallengeSort = 'recent';
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -51,6 +53,20 @@ async function loadData() {
   challenges = challengesRes.data || [];
   if (!subjects.some((s) => s.id === subjectId)) subjectId = subjects[0]?.id || '';
   render();
+}
+
+function sortChallenges(list, mode) {
+  return [...list].sort((a, b) => {
+    if (mode === 'subject') {
+      const bySubject = (a.subjects?.name || '').localeCompare(b.subjects?.name || '', 'fr', { sensitivity: 'base' });
+      if (bySubject !== 0) return bySubject;
+    }
+    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+  });
+}
+
+function sortControl(id, value) {
+  return \`<label class="challenge-sort-control"><span>Trier par</span><select id="\${id}" aria-label="Trier les défis"><option value="recent" \${value === 'recent' ? 'selected' : ''}>Plus récents</option><option value="subject" \${value === 'subject' ? 'selected' : ''}>Matière</option></select></label>\`;
 }
 
 function verifiedBadge(person) {
@@ -170,6 +186,8 @@ function render() {
       <footer><span>SUP-5</span><span>2026-2027</span></footer>
     </main>`;
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
+  $('#my-challenge-sort')?.addEventListener('change', (event) => { myChallengeSort = event.target.value; render(); });
+  $('#all-challenge-sort')?.addEventListener('change', (event) => { allChallengeSort = event.target.value; render(); });
   $('#logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; tab = 'defis'; render(); });
   $('#profile-btn').addEventListener('click', editProfile);
   $('#avatar-trigger')?.addEventListener('click', () => $('#avatar-upload')?.click());
@@ -221,29 +239,29 @@ function challengeCard(c, adminMode=false) {
 }
 
 function renderChallenges() {
-  const open = challenges.filter((c) => ['pending','accepted'].includes(c.status) && (c.challenger_id === user.id || c.opponent_id === user.id));
+  const open = sortChallenges(challenges.filter((c) => ['pending','accepted'].includes(c.status) && (c.challenger_id === user.id || c.opponent_id === user.id)), myChallengeSort);
   const opponents = members.filter((m) => m.id !== user.id && (m.verified || ['admin','superadmin'].includes(m.role)));
-  return `<section class="content-grid challenge-layout">
-    <div class="panel"><div class="panel-head"><div><div class="section-label">MES DÉFIS EN COURS</div><h2>Mes paris</h2></div><span class="tag">${open.length} défi(s)</span></div>
-      <div class="challenge-list">${open.length ? open.map((c) => challengeCard(c)).join('') : '<div class="empty">Tu n’as aucun pari en cours. Lance un défi ou attends qu’un camarade te défie.</div>'}</div>
+  return \`<section class="content-grid challenge-layout">
+    <div class="panel"><div class="panel-head"><div><div class="section-label">MES DÉFIS EN COURS</div><h2>Mes paris</h2></div><div class="challenge-list-tools">\${sortControl('my-challenge-sort', myChallengeSort)}<span class="tag">\${open.length} défi(s)</span></div></div>
+      <div class="challenge-list">\${open.length ? open.map((c) => challengeCard(c)).join('') : '<div class="empty">Tu n’as aucun pari en cours. Lance un défi ou attends qu’un camarade te défie.</div>'}</div>
     </div>
     <aside class="panel bet-panel"><div class="section-label">LANCER UN DÉFI</div><h2>Défie un camarade</h2><p class="muted">Choisis d’abord la matière, puis ton adversaire, une question et un objet. Ton adversaire devra miser exactement le même objet pour accepter.</p>
-      ${opponents.length && subjects.length ? `<form id="create-challenge" class="stack-form">
-        <label class="form-label">Matière</label><select name="subject_id" required>${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
-        <label class="form-label">Ton adversaire</label><div class="opponent-picker">${opponents.map((m, i) => `<label class="opponent-choice"><input type="radio" name="opponent_id" value="${m.id}" ${i === 0 ? 'checked' : ''} required><span class="opponent-choice-avatar">${avatar(m)}</span><span class="opponent-choice-name">${esc(m.username)}${verifiedBadge(m)}</span><span class="opponent-choice-check">✓</span></label>`).join('')}</div>
+      \${opponents.length && subjects.length ? \`<form id="create-challenge" class="stack-form">
+        <label class="form-label">Matière</label><select name="subject_id" required>\${subjects.map((s) => \`<option value="\${s.id}" \${s.id===subjectId?'selected':''}>\${esc(s.name)}</option>\`).join('')}</select>
+        <label class="form-label">Ton adversaire</label><div class="opponent-picker">\${opponents.map((m, i) => \`<label class="opponent-choice"><input type="radio" name="opponent_id" value="\${m.id}" \${i === 0 ? 'checked' : ''} required><span class="opponent-choice-avatar">\${avatar(m)}</span><span class="opponent-choice-name">\${esc(m.username)}\${verifiedBadge(m)}</span><span class="opponent-choice-check">✓</span></label>\`).join('')}</div>
         <label class="form-label">Le défi</label><input name="title" required minlength="4" maxlength="180" placeholder="Ex. Qui survivra le mieux au prochain DS ?">
         <label class="form-label">Objet misé par chacun</label><input name="stake_item" required minlength="2" maxlength="100" placeholder="Ex. un compas">
         <button class="primary-btn block-btn" type="submit">Envoyer le défi</button>
-      </form>` : subjects.length ? '<div class="empty">Il faut au moins un autre utilisateur inscrit pour lancer un défi.</div>' : '<div class="empty">Ajoute d’abord une matière depuis l’administration.</div>'}
+      </form>\` : subjects.length ? '<div class="empty">Il faut au moins un autre utilisateur inscrit pour lancer un défi.</div>' : '<div class="empty">Ajoute d’abord une matière depuis l’administration.</div>'}
     </aside>
-  </section>`;
+  </section>\`;
 }
 
 function renderMyChallenges() {
-  const all = challenges;
-  return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">HISTORIQUE GLOBAL</div><h2>Tous les défis</h2></div><span class="tag">${all.length} défi(s)</span></div>
-    <div class="challenge-list">${all.length ? all.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi n’a encore été créé.</div>'}</div>
-  </section>`;
+  const all = sortChallenges(challenges, allChallengeSort);
+  return \`<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">HISTORIQUE GLOBAL</div><h2>Tous les défis</h2></div><div class="challenge-list-tools">\${sortControl('all-challenge-sort', allChallengeSort)}<span class="tag">\${all.length} défi(s)</span></div></div>
+    <div class="challenge-list">\${all.length ? all.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi n’a encore été créé.</div>'}</div>
+  </section>\`;
 }
 
 function renderLeaderboard() {
