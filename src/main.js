@@ -16,6 +16,7 @@ let adminSection = 'defis';
 let notice = '';
 let busy = false;
 let authMode = 'login';
+let passwordRecovery = false;
 let realtimeChannel = null;
 let myChallengeSort = 'recent';
 let allChallengeSort = 'recent';
@@ -111,7 +112,81 @@ function renderPending() {
   $('#pending-logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; render(); });
 }
 
+function renderForgotPassword() {
+  $('#app').innerHTML = `
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><span class="credit-pill">RÉCUPÉRATION DU COMPTE</span></header>
+    <main>
+      <section class="hero"><div class="eyebrow">ACCÈS AU COMPTE</div><h1>Mot de passe <span>oublié&nbsp;?</span></h1><p>Indique l’adresse e-mail associée à ton compte. Tu recevras un lien pour choisir un nouveau mot de passe.</p></section>
+      <section class="panel auth-panel">
+        <form id="forgot-form">
+          <div class="field"><label for="forgot-email">Adresse e-mail</label><input id="forgot-email" type="email" required autocomplete="email" placeholder="toi@exemple.fr"></div>
+          <button class="primary-btn block-btn" type="submit">Envoyer le lien de réinitialisation</button>
+          <p id="forgot-feedback" class="muted center" role="status" aria-live="polite"></p>
+        </form>
+        <button class="text-btn auth-back-btn" id="back-to-login" type="button">← Retour à la connexion</button>
+      </section>
+      <footer><span>SUP-5</span><span>Récupération sécurisée</span></footer>
+    </main>`;
+  $('#back-to-login').addEventListener('click', () => { authMode = 'login'; renderAuth(); });
+  $('#forgot-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const email = $('#forgot-email').value.trim();
+    const button = $('#forgot-form button[type="submit"]');
+    const feedback = $('#forgot-feedback');
+    button.disabled = true;
+    button.textContent = 'Envoi en cours…';
+    feedback.textContent = '';
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    button.disabled = false;
+    button.textContent = 'Envoyer le lien de réinitialisation';
+    feedback.textContent = error
+      ? 'Impossible d’envoyer le lien pour le moment. Vérifie ton adresse et réessaie.'
+      : 'Si un compte correspond à cette adresse, un e-mail contenant un lien de réinitialisation vient d’être envoyé.';
+  });
+}
+
+function renderPasswordRecovery() {
+  $('#app').innerHTML = `
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><span class="credit-pill">NOUVEAU MOT DE PASSE</span></header>
+    <main>
+      <section class="hero"><div class="eyebrow">DERNIÈRE ÉTAPE</div><h1>Choisis ton <span>nouveau mot de passe</span></h1><p>Définis un mot de passe sécurisé pour retrouver l’accès à SUP-5.</p></section>
+      <section class="panel auth-panel">
+        <form id="recovery-form">
+          <div class="field"><label for="new-password">Nouveau mot de passe</label><input id="new-password" type="password" minlength="6" required autocomplete="new-password" placeholder="6 caractères minimum"></div>
+          <div class="field"><label for="confirm-password">Confirmer le mot de passe</label><input id="confirm-password" type="password" minlength="6" required autocomplete="new-password" placeholder="Répète ton mot de passe"></div>
+          <button class="primary-btn block-btn" type="submit">Enregistrer mon nouveau mot de passe</button>
+          <p id="recovery-feedback" class="muted center" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+      <footer><span>SUP-5</span><span>Mot de passe sécurisé</span></footer>
+    </main>`;
+  $('#recovery-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const password = $('#new-password').value;
+    const confirmation = $('#confirm-password').value;
+    const feedback = $('#recovery-feedback');
+    const button = $('#recovery-form button[type="submit"]');
+    if (password.length < 6) { feedback.textContent = 'Le mot de passe doit contenir au moins 6 caractères.'; return; }
+    if (password !== confirmation) { feedback.textContent = 'Les deux mots de passe ne correspondent pas.'; return; }
+    button.disabled = true;
+    button.textContent = 'Enregistrement…';
+    const { error } = await supabase.auth.updateUser({ password });
+    button.disabled = false;
+    button.textContent = 'Enregistrer mon nouveau mot de passe';
+    if (error) {
+      feedback.textContent = 'Le lien est peut-être expiré. Demande un nouveau lien de réinitialisation.';
+      return;
+    }
+    passwordRecovery = false;
+    user = (await supabase.auth.getUser()).data.user;
+    profile = null;
+    await loadData();
+    notify('Ton mot de passe a été modifié avec succès.');
+  });
+}
+
 function renderAuth() {
+  if (authMode === 'forgot') { renderForgotPassword(); return; }
   $('#app').innerHTML = `
     <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><span class="credit-pill">DÉFIS ENTRE ÉTUDIANTS</span></header>
     <main>
@@ -126,11 +201,13 @@ function renderAuth() {
           <div class="field"><label for="password">Mot de passe</label><input id="password" type="password" minlength="6" required autocomplete="current-password" placeholder="6 caractères minimum"></div>
           <button class="primary-btn block-btn" type="submit">Se connecter</button>
         </form>
+        <button class="text-btn forgot-link" id="forgot-password" type="button">Mot de passe oublié ?</button>
         <p class="muted center">Crée ton compte pour défier tes camarades sur une matière.</p>
       </section>
       <footer><span>SUP-5</span><span>Jeu entre étudiants</span></footer>
     </main>`;
   authMode = 'login';
+  $('#forgot-password').addEventListener('click', () => { authMode = 'forgot'; renderForgotPassword(); });
   document.querySelectorAll('[data-auth-tab]').forEach((button) => button.addEventListener('click', () => {
     authMode = button.dataset.authTab;
     document.querySelectorAll('[data-auth-tab]').forEach((b) => b.classList.toggle('active', b === button));
@@ -187,6 +264,7 @@ function render() {
     $('#app').innerHTML = '<main><section class="hero"><h1>Configuration nécessaire</h1><p>Les variables Supabase ne sont pas encore configurées pour ce déploiement.</p></section></main>';
     return;
   }
+  if (passwordRecovery) { renderPasswordRecovery(); return; }
   if (!user || !profile) { renderAuth(); return; }
   if (!profile.verified && !['admin','superadmin'].includes(profile.role)) { renderPending(); return; }
   const isAdmin = ['admin','superadmin'].includes(profile.role);
@@ -553,7 +631,14 @@ async function init() {
     render();
     return;
   }
-  supabase.auth.onAuthStateChange((_event, session) => {
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      passwordRecovery = true;
+      user = session?.user || null;
+      profile = null;
+      renderPasswordRecovery();
+      return;
+    }
     user = session?.user || null;
     profile = null;
     if (user) window.setTimeout(async () => { await loadData(); ensureRealtime(); }, 0);
