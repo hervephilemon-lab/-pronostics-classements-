@@ -66,7 +66,23 @@ function sortChallenges(list, mode) {
 }
 
 function sortControl(id, value) {
-  return `<label class="challenge-sort-control"><span>Trier par</span><select id="${id}" aria-label="Trier les défis"><option value="recent" ${value === 'recent' ? 'selected' : ''}>Plus récents</option><option value="subject" ${value === 'subject' ? 'selected' : ''}>Matière</option></select></label>`;
+  return `<label class="challenge-sort-control"><span class="sort-icon" aria-hidden="true">⇅</span><span class="sort-label">Trier</span><select id="${id}" aria-label="Trier les défis"><option value="recent" ${value === 'recent' ? 'selected' : ''}>Plus récents</option><option value="subject" ${value === 'subject' ? 'selected' : ''}>Par matière</option></select></label>`;
+}
+
+function renderChallengeCollection(list, mode) {
+  if (!list.length) return '<div class="empty">Aucun défi à afficher.</div>';
+  if (mode !== 'subject') return list.map((c) => challengeCard(c)).join('');
+  const groups = new Map();
+  list.forEach((challenge) => {
+    const subject = challenge.subjects?.name || 'Matière non définie';
+    if (!groups.has(subject)) groups.set(subject, []);
+    groups.get(subject).push(challenge);
+  });
+  return [...groups.entries()].map(([subject, items]) => `
+    <section class="subject-challenge-group">
+      <div class="subject-group-heading"><div><span class="subject-group-mark">▦</span><h3>${esc(subject)}</h3></div><span class="subject-group-count">${items.length} défi${items.length > 1 ? 's' : ''}</span></div>
+      <div class="challenge-list subject-group-list">${items.map((c) => challengeCard(c)).join('')}</div>
+    </section>`).join('');
 }
 
 function verifiedBadge(person) {
@@ -229,8 +245,12 @@ function challengeCard(c, adminMode=false) {
   const deleteAction = adminMode && profile.role === 'superadmin'
     ? `<button class="danger-btn" type="button" data-delete-challenge="${c.id}">Supprimer ce défi</button>`
     : '';
+  const createdDate = c.created_at && !Number.isNaN(new Date(c.created_at).getTime())
+    ? new Date(c.created_at).toLocaleString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : 'Date inconnue';
   return `<article class="challenge-card">
     <div class="challenge-top"><span class="tag">${esc(c.subjects?.name || 'Matière')}</span><span class="challenge-status ${c.status}">${statusText}</span></div>
+    <div class="challenge-date"><span aria-hidden="true">◷</span> Créé le ${createdDate}</div>
     <h3>${esc(c.title)}</h3>
     <div class="challenge-players"><div>${avatar(c.challenger)}<b>${esc(challenger)}${verifiedBadge(c.challenger)}</b><small>Propose le défi</small></div><span class="versus">VS</span><div>${avatar(c.opponent)}<b>${esc(opponent)}${verifiedBadge(c.opponent)}</b><small>Adversaire</small></div></div>
     <div class="stake-line"><span>Objet mis en jeu par chacun</span><b>🎁 ${esc(c.stake_item)}</b></div>
@@ -243,7 +263,7 @@ function renderChallenges() {
   const opponents = members.filter((m) => m.id !== user.id && (m.verified || ['admin','superadmin'].includes(m.role)));
   return `<section class="content-grid challenge-layout">
     <div class="panel"><div class="panel-head"><div><div class="section-label">MES DÉFIS EN COURS</div><h2>Mes paris</h2></div><div class="challenge-list-tools">${sortControl('my-challenge-sort', myChallengeSort)}<span class="tag">${open.length} défi(s)</span></div></div>
-      <div class="challenge-list">${open.length ? open.map((c) => challengeCard(c)).join('') : '<div class="empty">Tu n’as aucun pari en cours. Lance un défi ou attends qu’un camarade te défie.</div>'}</div>
+      <div class="challenge-list">${open.length ? renderChallengeCollection(open, myChallengeSort) : '<div class="empty">Tu n’as aucun pari en cours. Lance un défi ou attends qu’un camarade te défie.</div>'}</div>
     </div>
     <aside class="panel bet-panel"><div class="section-label">LANCER UN DÉFI</div><h2>Défie un camarade</h2><p class="muted">Choisis d’abord la matière, puis ton adversaire, une question et un objet. Ton adversaire devra miser exactement le même objet pour accepter.</p>
       ${opponents.length && subjects.length ? `<form id="create-challenge" class="stack-form">
@@ -260,7 +280,7 @@ function renderChallenges() {
 function renderMyChallenges() {
   const all = sortChallenges(challenges, allChallengeSort);
   return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">HISTORIQUE GLOBAL</div><h2>Tous les défis</h2></div><div class="challenge-list-tools">${sortControl('all-challenge-sort', allChallengeSort)}<span class="tag">${all.length} défi(s)</span></div></div>
-    <div class="challenge-list">${all.length ? all.map((c) => challengeCard(c)).join('') : '<div class="empty">Aucun défi n’a encore été créé.</div>'}</div>
+    <div class="challenge-list">${all.length ? renderChallengeCollection(all, allChallengeSort) : '<div class="empty">Aucun défi n’a encore été créé.</div>'}</div>
   </section>`;
 }
 
