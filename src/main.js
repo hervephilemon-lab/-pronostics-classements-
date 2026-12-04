@@ -257,6 +257,19 @@ function renderLeaderboard() {
 function renderAdmin() {
   const active = challenges.filter((c) => c.status === 'accepted');
   const pending = challenges.filter((c) => c.status === 'pending');
+  const pendingMembers = members.filter((m) => m.role === 'user' && !m.verified)
+    .sort((a,b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+  const verificationPanel = `
+    <section class="panel wide-admin verification-panel">
+      <div class="panel-head"><div><div class="section-label">ACCÈS AU SITE</div><h2>Demandes de vérification</h2></div><span class="tag pending-count">${pendingMembers.length} en attente</span></div>
+      <p class="muted">Ces membres ont créé un compte, mais n’ont pas encore accès à SUP-5. Vérifie leur identité puis coche la case pour leur ouvrir l’accès.</p>
+      <div class="pending-member-list">
+        ${pendingMembers.map((m) => `<div class="pending-member-row">
+          <div class="member-manage-person">${avatar(m)}<div><b>${esc(m.username)}</b><small>Inscrit le ${m.created_at ? new Date(m.created_at).toLocaleDateString('fr-FR') : 'Date inconnue'}</small></div></div>
+          <label class="verify-toggle"><input type="checkbox" data-verify-member="${m.id}"><span>Valider l’identité et autoriser l’accès</span></label>
+        </div>`).join('') || '<div class="empty verification-empty"><span>✓</span><b>Aucun membre en attente</b><small>Tous les comptes sont vérifiés. Rien à faire pour le moment.</small></div>'}
+      </div>
+    </section>`;
   const memberPanel = `
     <section class="panel wide-admin">
       <div class="panel-head"><div><div class="section-label">GESTION DES COMPTES</div><h2>Les membres de SUP-5</h2></div><span class="tag">${members.length} membre(s)</span></div>
@@ -286,10 +299,11 @@ function renderAdmin() {
     </div>`;
   return `<section class="admin-area-page">
     <div class="admin-subtabs">
-      <button class="${adminSection === 'defis' ? 'active' : ''}" data-admin-section="defis">Modération des défis</button>
-      <button class="${adminSection === 'membres' ? 'active' : ''}" data-admin-section="membres">Membres (${members.length})</button>
+      <button class="${adminSection === 'defis' ? 'active' : ''}" data-admin-section="defis">Défis</button>
+      <button class="${adminSection === 'verification' ? 'active' : ''}" data-admin-section="verification">À vérifier (${pendingMembers.length})</button>
+      <button class="${adminSection === 'membres' ? 'active' : ''}" data-admin-section="membres">Tous les membres (${members.length})</button>
     </div>
-    ${adminSection === 'membres' ? memberPanel : moderationPanel}
+    ${adminSection === 'membres' ? memberPanel : adminSection === 'verification' ? verificationPanel : moderationPanel}
   </section>`;
 }
 
