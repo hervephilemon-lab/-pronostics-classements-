@@ -491,20 +491,22 @@ async function saveMember(event) {
 async function createChallenge(event) {
   event.preventDefault();
   const data = new FormData(event.currentTarget);
+  const opponentId = String(data.get('opponent_id'));
+  const opponentName = members.find((m) => m.id === opponentId)?.username || 'ton adversaire';
   const { data: created, error } = await supabase.from('challenges').insert({
     subject_id: String(data.get('subject_id')),
     challenger_id: user.id,
-    opponent_id: String(data.get('opponent_id')),
+    opponent_id: opponentId,
     title: String(data.get('title')).trim(),
     stake_item: String(data.get('stake_item')).trim()
   }).select('id').single();
-  if (error) return notify(error.message);
+  if (error) return notify('❌ Le défi n’a pas pu être envoyé : ' + error.message);
   const { data: mailResult, error: mailError } = await supabase.functions.invoke('send-challenge-email', { body: { challenge_id: created.id } });
   await loadData();
   if (mailError || mailResult?.email_sent === false) {
-    notify('Défi envoyé, mais l’e-mail n’a pas pu partir : configure la clé Resend et l’adresse expéditeur dans Supabase.');
+    notify(`✅ Défi envoyé à ${opponentName} ! Il apparaît dans ses défis en attente. (L’e-mail de notification n’a pas pu être envoyé.)`);
   } else {
-    notify('Défi envoyé ! Un e-mail a été envoyé à ton adversaire.');
+    notify(`✅ Défi envoyé à ${opponentName} ! Il recevra une notification par e-mail.`);
   }
 }
 
@@ -512,15 +514,29 @@ async function acceptChallenge(id) {
   const { error } = await supabase.rpc('accept_challenge', {p_challenge_id:id});
   if (error) return notify(error.message);
   await loadData();
-  notify('Défi accepté ! Prépare tes neurones… et ton compas.');
+  notify('✅ Défi accepté ! Vous êtes maintenant tous les deux engagés. Bonne chance !');
 }
 
 async function settleChallenge(winnerId, challengeId) {
-  if (!window.confirm('Confirmer ce gagnant ? Le défi sera clôturé.')) return;
+  const challenge = challenges.find((c) => c.id === challengeId);
+  if (!challenge) return notify('❌ Impossible de retrouver ce défi. Actualise la page et réessaie.');
+  const winnerName = winnerId === challenge.challenger_id
+    ? (challenge.challenger?.username || 'Le challenger')
+    : (challenge.opponent?.username || 'L’adversaire');
+  const loserName = winnerId === challenge.challenger_id
+    ? (challenge.opponent?.username || 'L’adversaire')
+    : (challenge.challenger?.username || 'Le challenger');
+  if (!window.confirm(`Confirmer le résultat ?\n\n🏆 Gagnant : ${winnerName}\n😬 Perdant : ${loserName}\n🎁 Objet à remettre : ${challenge.stake_item}\n\nLe défi sera définitivement clôturé.`)) return;
   const { error } = await supabase.rpc('settle_challenge', {p_challenge_id:challengeId,p_winner_id:winnerId});
-  if (error) return notify(error.message);
+  if (error) return notify('❌ Le résultat n’a pas pu être enregistré : ' + error.message);
   await loadData();
-  notify('Résultat validé ! Un gagnant, un perdant, et bientôt un paquet qui change de propriétaire.');
+  if (winnerId === user.id) {
+    notify(`🏆 Bravo, tu as gagné ! ${loserName} doit te remettre : ${challenge.stake_item}.`);
+  } else if (challenge.challenger_id === user.id || challenge.opponent_id === user.id) {
+    notify(`😬 Dommage, tu as perdu ! Tu dois remettre ${challenge.stake_item} à ${winnerName}.`);
+  } else {
+    notify(`✅ Résultat enregistré ! ${winnerName} remporte le défi. ${loserName} doit lui remettre : ${challenge.stake_item}.`);
+  }
 }
 
 async function addSubject(event) {
