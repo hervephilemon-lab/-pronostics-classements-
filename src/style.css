@@ -129,3 +129,19 @@
   background:#17223a;
   color:#fff;
 }
+
+
+/* Attente de validation des nouveaux membres */
+.pending-panel{max-width:680px;margin:0 auto;padding:30px}
+.pending-icon{font-size:38px;margin-bottom:12px}
+.pending-panel h2{margin:8px 0 12px}
+.pending-panel h3{font:700 15px Manrope,sans-serif;color:#e8edff;margin:20px 0 8px}
+.pending-panel ol{padding-left:22px;color:#b8c5e1;font-size:13px;line-height:1.9}
+.pending-panel li{padding-left:4px}
+.pending-divider{height:1px;background:#ffffff16;margin:25px 0}
+.verified-badge{display:inline-grid;place-items:center;vertical-align:middle;width:15px;height:15px;margin-left:5px;border-radius:50%;background:#4c91f0;color:white;font:800 10px/1 'DM Sans',sans-serif;box-shadow:0 0 0 2px #4c91f026}
+.verify-toggle{display:flex!important;align-items:center;gap:8px;align-self:center;justify-self:start;padding:9px 11px;border:1px solid #536a9d;border-radius:9px;background:#243454;color:#dce6ff!important;cursor:pointer;white-space:nowrap}
+.verify-toggle span{font-size:11px!important;color:#dce6ff!important;font-weight:700}
+.verify-toggle input{appearance:auto!important;-webkit-appearance:checkbox!important;width:17px!important;height:17px;min-width:17px;margin:0;accent-color:#7797ff;cursor:pointer}
+.verify-toggle.fixed{cursor:default;opacity:.65}
+@media(max-width:760px){.pending-panel{padding:22px 18px}.verify-toggle{grid-column:1/-1}}
