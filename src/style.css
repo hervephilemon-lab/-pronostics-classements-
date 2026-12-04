@@ -179,3 +179,12 @@
 .subject-group-count{flex-shrink:0;padding:5px 9px;border:1px solid #8299f544;border-radius:20px;background:#8299f51a;color:#c7d3ff;font-size:10px;font-weight:700}
 .subject-group-list{padding-left:12px;border-left:1px solid #647cb455}
 @media(max-width:760px){.panel-head{align-items:flex-start;flex-direction:column}.challenge-list-tools{width:100%;justify-content:space-between}.challenge-sort-control{flex:1;justify-content:space-between}.challenge-sort-control select{max-width:160px}.subject-group-list{padding-left:8px}}
+
+
+/* Récupération du mot de passe */
+.forgot-link{display:block;margin:14px auto 0;padding:8px 10px;color:#aebeff;font:600 11px 'DM Sans';cursor:pointer}
+.forgot-link:hover,.auth-back-btn:hover{color:#e2e8ff;text-decoration:underline}
+.auth-back-btn{display:block;margin:15px auto 0;padding:9px 12px;font:600 11px 'DM Sans';cursor:pointer}
+#forgot-feedback,#recovery-feedback{min-height:20px;margin:14px 0 0;color:#aebfe8}
+#forgot-form .primary-btn,#recovery-form .primary-btn{min-height:46px}
+#forgot-form button:disabled,#recovery-form button:disabled{opacity:.6;cursor:wait}
