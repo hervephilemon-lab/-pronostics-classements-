@@ -188,3 +188,14 @@
 #forgot-feedback,#recovery-feedback{min-height:20px;margin:14px 0 0;color:#aebfe8}
 #forgot-form .primary-btn,#recovery-form .primary-btn{min-height:46px}
 #forgot-form button:disabled,#recovery-form button:disabled{opacity:.6;cursor:wait}
+
+
+/* Bouton d’actualisation des données sans rechargement complet */
+.topbar-actions{display:flex;align-items:center;gap:9px}
+.refresh-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 11px;border:1px solid #536a9d;border-radius:8px;background:linear-gradient(135deg,#26385e,#1b2946);color:#dce5ff;font:600 11px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s,opacity .15s}
+.refresh-btn:hover{border-color:#9aabf4;background:linear-gradient(135deg,#304574,#202f50)}
+.refresh-btn:disabled{opacity:.65;cursor:wait}
+.refresh-symbol{display:inline-block;font-size:17px;line-height:1}
+.refresh-btn.is-refreshing .refresh-symbol{animation:sup5-refresh-spin .8s linear infinite}
+@keyframes sup5-refresh-spin{to{transform:rotate(360deg)}}
+@media(max-width:760px){.topbar-actions{gap:5px}.refresh-btn{padding:7px 8px;gap:4px;font-size:9px}.user-area .refresh-btn{padding:7px 6px}}
