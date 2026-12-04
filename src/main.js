@@ -210,7 +210,7 @@ function verifiedBadge(person) {
 function renderPending() {
   const name = esc(profile?.username || 'Membre');
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="topbar-actions"><button class="refresh-btn" id="pending-refresh" data-refresh-page type="button" title="Actualiser les données"><span class="refresh-symbol" aria-hidden="true">↻</span><span>Actualiser</span></button><button class="ghost" id="pending-logout">Déconnexion</button></div></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="topbar-actions"><button class="ghost" id="pending-logout">Déconnexion</button></div></header>
     <main>
       <section class="hero"><div class="eyebrow">BIENVENUE SUR SUP-5</div><h1>Encore un peu de <span>patience&nbsp;!</span></h1><p>Ton compte a bien été créé, ${name}. Un administrateur doit vérifier ton identité avant de t'ouvrir l'accès au site.</p></section>
       <section class="panel pending-panel">
@@ -226,7 +226,6 @@ function renderPending() {
       </section>
       <footer><span>SUP-5</span><span>Validation des nouveaux membres</span></footer>
     </main>`;
-  $('#pending-refresh')?.addEventListener('click', refreshPage);
   $('#pending-logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; render(); });
 }
 
@@ -389,7 +388,7 @@ function render() {
   const tabs = [['defis','Défis'],['historique','Tous les défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="refresh-btn" data-refresh-page type="button" title="Actualiser les données" aria-label="Actualiser les données"><span class="refresh-symbol" aria-hidden="true">↻</span><span>Actualiser</span></button><button class="ghost" id="profile-btn">${esc(profile.username)}${verifiedBadge(profile)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="profile-btn">${esc(profile.username)}${verifiedBadge(profile)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
     <main>
       <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE FUTURS POLYTECHNICIENS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Deux cerveaux (plus ou moins frais), une matière et un objet en jeu. Que le meilleur survive au prochain DS.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
       <section class="subject-row"><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
@@ -397,7 +396,6 @@ function render() {
       ${tab==='defis' ? renderChallenges() : tab==='historique' ? renderMyChallenges() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
       <footer><span>SUP-5</span><span>2026-2027</span></footer>
     </main>`;
-  document.querySelectorAll('[data-refresh-page]').forEach((button) => button.addEventListener('click', refreshPage));
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
   $('#my-challenge-sort')?.addEventListener('change', (event) => { myChallengeSort = event.target.value; render(); });
   $('#all-challenge-sort')?.addEventListener('change', (event) => { allChallengeSort = event.target.value; render(); });
