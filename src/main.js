@@ -31,20 +31,52 @@ function notify(message) {
 
 async function loadData() {
   if (!supabase || !user) return;
-  const [profileRes, subjectsRes, membersRes, challengesRes] = await Promise.all([
-    supabase.from('profiles').select('id,username,role,avatar_url').eq('id', user.id).single(),
-    supabase.from('subjects').select('id,name,created_at').order('name'),
-    supabase.from('profiles').select('id,username,avatar_url,role,created_at').order('username'),
-    supabase.from('challenges').select('id,subject_id,challenger_id,opponent_id,title,stake_item,status,winner_id,created_at,accepted_at,settled_at,subjects(name),challenger:profiles!challenges_challenger_id_fkey(username,avatar_url),opponent:profiles!challenges_opponent_id_fkey(username,avatar_url),winner:profiles!challenges_winner_id_fkey(username)').order('created_at', { ascending: false })
-  ]);
-  const error = profileRes.error || subjectsRes.error || membersRes.error || challengesRes.error;
-  if (error) { notify(error.message); return; }
+  const profileRes = await supabase.from('profiles').select('id,username,role,avatar_url,verified').eq('id', user.id).single();
+  if (profileRes.error) { notify(profileRes.error.message); return; }
   profile = profileRes.data;
+  if (!profile.verified && !['admin','superadmin'].includes(profile.role)) {
+    subjects = []; members = []; challenges = [];
+    render();
+    return;
+  }
+  const [subjectsRes, membersRes, challengesRes] = await Promise.all([
+    supabase.from('subjects').select('id,name,created_at').order('name'),
+    supabase.from('profiles').select('id,username,avatar_url,role,verified,created_at').order('username'),
+    supabase.from('challenges').select('id,subject_id,challenger_id,opponent_id,title,stake_item,status,winner_id,created_at,accepted_at,settled_at,subjects(name),challenger:profiles!challenges_challenger_id_fkey(username,avatar_url,verified),opponent:profiles!challenges_opponent_id_fkey(username,avatar_url,verified),winner:profiles!challenges_winner_id_fkey(username,verified)').order('created_at', { ascending: false })
+  ]);
+  const error = subjectsRes.error || membersRes.error || challengesRes.error;
+  if (error) { notify(error.message); return; }
   subjects = subjectsRes.data || [];
   members = membersRes.data || [];
   challenges = challengesRes.data || [];
   if (!subjects.some((s) => s.id === subjectId)) subjectId = subjects[0]?.id || '';
   render();
+}
+
+function verifiedBadge(person) {
+  return person?.verified ? '<span class="verified-badge" title="Identité vérifiée" aria-label="Identité vérifiée">✓</span>' : '';
+}
+
+function renderPending() {
+  const name = esc(profile?.username || 'Membre');
+  $('#app').innerHTML = `
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><button class="ghost" id="pending-logout">Déconnexion</button></header>
+    <main>
+      <section class="hero"><div class="eyebrow">BIENVENUE SUR SUP-5</div><h1>Encore un peu de <span>patience&nbsp;!</span></h1><p>Ton compte a bien été créé, ${name}. Un administrateur doit vérifier ton identité avant de t'ouvrir l'accès au site.</p></section>
+      <section class="panel pending-panel">
+        <div class="pending-icon">⌛</div><div class="section-label">VÉRIFICATION EN ATTENTE</div>
+        <h2>Un administrateur examine ton inscription</h2>
+        <p class="muted">Dès que ton compte sera validé, tu pourras accéder aux défis, au classement et à toutes les fonctionnalités de SUP-5. Cette page se mettra à jour automatiquement.</p>
+        <div class="pending-divider"></div><div class="section-label">AJOUTER SUP-5 À TON TÉLÉPHONE</div>
+        <h3>Sur iPhone (Safari)</h3>
+        <ol><li>Ouvre SUP-5 dans Safari.</li><li>Appuie sur <b>Partager</b> (le carré avec la flèche vers le haut).</li><li>Choisis <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li></ol>
+        <h3>Sur Android (Chrome)</h3>
+        <ol><li>Ouvre SUP-5 dans Chrome.</li><li>Appuie sur les trois points <b>⋮</b> en haut à droite.</li><li>Choisis <b>Installer l’application</b> ou <b>Ajouter à l’écran d’accueil</b>.</li></ol>
+        <p class="muted">Tu retrouveras ensuite SUP-5 directement depuis l’écran d’accueil de ton téléphone.</p>
+      </section>
+      <footer><span>SUP-5</span><span>Validation des nouveaux membres</span></footer>
+    </main>`;
+  $('#pending-logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; render(); });
 }
 
 function renderAuth() {
@@ -124,11 +156,12 @@ function render() {
     return;
   }
   if (!user || !profile) { renderAuth(); return; }
+  if (!profile.verified && !['admin','superadmin'].includes(profile.role)) { renderPending(); return; }
   const isAdmin = ['admin','superadmin'].includes(profile.role);
   const tabs = [['defis','Défis'],['historique','Tous les défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="profile-btn">${esc(profile.username)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="profile-btn">${esc(profile.username)}${verifiedBadge(profile)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
     <main>
       <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE FUTURS POLYTECHNICIENS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Deux cerveaux (plus ou moins frais), une matière et un objet en jeu. Que le meilleur survive au prochain DS.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
       <section class="subject-row"><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
@@ -148,6 +181,7 @@ function render() {
   $('#add-subject')?.addEventListener('submit', addSubject);
   document.querySelectorAll('[data-admin-section]').forEach((button) => button.addEventListener('click', () => { adminSection = button.dataset.adminSection; render(); }));
   document.querySelectorAll('[data-save-member]').forEach((form) => form.addEventListener('submit', saveMember));
+  document.querySelectorAll('[data-verify-member]').forEach((input) => input.addEventListener('change', () => setMemberVerified(input.dataset.verifyMember, input.checked, input)));
   document.querySelectorAll('[data-delete-member]').forEach((button) => button.addEventListener('click', () => deleteMember(button.dataset.deleteMember, button.dataset.memberName, button)));
   document.querySelectorAll('[data-change-avatar]').forEach((button) => button.addEventListener('click', () => document.querySelector(`[data-member-avatar-file="${button.dataset.changeAvatar}"]`)?.click()));
   document.querySelectorAll('[data-member-avatar-file]').forEach((input) => input.addEventListener('change', uploadMemberAvatar));
@@ -165,7 +199,7 @@ function challengeCard(c, adminMode=false) {
   const opponent = c.opponent?.username || 'Joueur';
   const statusText = ({pending:'En attente de réponse',accepted:'Défi accepté · en cours',settled:'Terminé',cancelled:'Annulé'})[c.status] || c.status;
   const result = c.status === 'settled'
-    ? `<div class="challenge-result">🏆 ${esc(c.winner?.username || 'Gagnant')} remporte le défi. ${esc(c.stake_item)} est à remettre par le perdant.</div>`
+    ? `<div class="challenge-result">🏆 ${esc(c.winner?.username || 'Gagnant')}${verifiedBadge(c.winner)} remporte le défi. ${esc(c.stake_item)} est à remettre par le perdant.</div>`
     : '';
   const accept = c.status === 'pending' && c.opponent_id === user.id
     ? `<button class="primary-btn" data-accept-challenge="${c.id}">Accepter le défi</button>`
@@ -180,7 +214,7 @@ function challengeCard(c, adminMode=false) {
   return `<article class="challenge-card">
     <div class="challenge-top"><span class="tag">${esc(c.subjects?.name || 'Matière')}</span><span class="challenge-status ${c.status}">${statusText}</span></div>
     <h3>${esc(c.title)}</h3>
-    <div class="challenge-players"><div>${avatar(c.challenger)}<b>${esc(challenger)}</b><small>Propose le défi</small></div><span class="versus">VS</span><div>${avatar(c.opponent)}<b>${esc(opponent)}</b><small>Adversaire</small></div></div>
+    <div class="challenge-players"><div>${avatar(c.challenger)}<b>${esc(challenger)}${verifiedBadge(c.challenger)}</b><small>Propose le défi</small></div><span class="versus">VS</span><div>${avatar(c.opponent)}<b>${esc(opponent)}${verifiedBadge(c.opponent)}</b><small>Adversaire</small></div></div>
     <div class="stake-line"><span>Objet mis en jeu par chacun</span><b>🎁 ${esc(c.stake_item)}</b></div>
     ${accept}${result}${admin}${deleteAction}
   </article>`;
@@ -196,7 +230,7 @@ function renderChallenges() {
     <aside class="panel bet-panel"><div class="section-label">LANCER UN DÉFI</div><h2>Défie un camarade</h2><p class="muted">Choisis d’abord la matière, puis ton adversaire, une question et un objet. Ton adversaire devra miser exactement le même objet pour accepter.</p>
       ${opponents.length && subjects.length ? `<form id="create-challenge" class="stack-form">
         <label class="form-label">Matière</label><select name="subject_id" required>${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
-        <label class="form-label">Ton adversaire</label><div class="opponent-picker">${opponents.map((m, i) => `<label class="opponent-choice"><input type="radio" name="opponent_id" value="${m.id}" ${i === 0 ? 'checked' : ''} required><span class="opponent-choice-avatar">${avatar(m)}</span><span class="opponent-choice-name">${esc(m.username)}</span><span class="opponent-choice-check">✓</span></label>`).join('')}</div>
+        <label class="form-label">Ton adversaire</label><div class="opponent-picker">${opponents.map((m, i) => `<label class="opponent-choice"><input type="radio" name="opponent_id" value="${m.id}" ${i === 0 ? 'checked' : ''} required><span class="opponent-choice-avatar">${avatar(m)}</span><span class="opponent-choice-name">${esc(m.username)}${verifiedBadge(m)}</span><span class="opponent-choice-check">✓</span></label>`).join('')}</div>
         <label class="form-label">Le défi</label><input name="title" required minlength="4" maxlength="180" placeholder="Ex. Qui survivra le mieux au prochain DS ?">
         <label class="form-label">Objet misé par chacun</label><input name="stake_item" required minlength="2" maxlength="100" placeholder="Ex. un compas">
         <button class="primary-btn block-btn" type="submit">Envoyer le défi</button>
@@ -216,7 +250,7 @@ function renderLeaderboard() {
   const stats = members.map((m) => ({...m, wins: challenges.filter((c) => c.status === 'settled' && c.winner_id === m.id).length}))
     .sort((a,b) => b.wins-a.wins || a.username.localeCompare(b.username));
   return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">LES JOUEURS</div><h2>Classement des victoires</h2></div><span class="tag">${stats.length} joueur(s)</span></div>
-    ${stats.length ? stats.map((p,i) => `<div class="rank-row"><span class="rank-number">${String(i+1).padStart(2,'0')}</span>${avatar(p)}<div class="person-name">${esc(p.username)}${p.id===user.id?'<small>Toi</small>':''}</div><b class="leader-credits">${p.wins} victoire(s)</b></div>`).join('') : '<div class="empty">Aucun joueur pour le moment.</div>'}
+    ${stats.length ? stats.map((p,i) => `<div class="rank-row"><span class="rank-number">${String(i+1).padStart(2,'0')}</span>${avatar(p)}<div class="person-name">${esc(p.username)}${verifiedBadge(p)}${p.id===user.id?'<small>Toi</small>':''}</div><b class="leader-credits">${p.wins} victoire(s)</b></div>`).join('') : '<div class="empty">Aucun joueur pour le moment.</div>'}
   </section>`;
 }
 
@@ -229,9 +263,10 @@ function renderAdmin() {
       <p class="muted">Modifie les pseudos et les rôles. Seul le superadministrateur peut supprimer un compte.</p>
       <div class="member-management">
         ${members.map((m) => `<form class="member-manage-row" data-save-member="${m.id}">
-          <div class="member-manage-person">${avatar(m)}<div><b>${esc(m.username)}</b><small>${m.id === user.id ? 'Ton compte' : (m.role === 'superadmin' ? 'Superadministrateur' : m.role === 'admin' ? 'Administrateur' : 'Membre')}</small>${profile.role === 'superadmin' ? `<button class="small-btn" type="button" data-change-avatar="${m.id}">Changer la photo</button><input type="file" accept="image/png,image/jpeg,image/webp" data-member-avatar-file="${m.id}" hidden>` : ''}</div></div>
+          <div class="member-manage-person">${avatar(m)}<div><b>${esc(m.username)}${verifiedBadge(m)}</b><small>${m.id === user.id ? 'Ton compte' : (m.role === 'superadmin' ? 'Superadministrateur' : m.role === 'admin' ? 'Administrateur' : 'Membre')}</small>${profile.role === 'superadmin' ? `<button class="small-btn" type="button" data-change-avatar="${m.id}">Changer la photo</button><input type="file" accept="image/png,image/jpeg,image/webp" data-member-avatar-file="${m.id}" hidden>` : ''}</div></div>
           <label><span>Pseudo</span><input name="username" value="${esc(m.username)}" minlength="2" maxlength="24" ${profile.role !== 'superadmin' ? 'disabled title="Seul le superadministrateur peut modifier les pseudos"' : ''} required></label>
           ${m.role === 'superadmin' && m.id === user.id ? '<div class="member-role-fixed"><span>Rôle</span><b>👑 Superadministrateur</b></div>' : `<label><span>Rôle</span><select name="role"><option value="user" ${m.role === 'user' ? 'selected' : ''}>Membre</option><option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Administrateur</option>${profile.role === 'superadmin' ? `<option value="superadmin" ${m.role === 'superadmin' ? 'selected' : ''}>Superadministrateur</option>` : ''}</select></label>`}
+          ${m.role === 'user' ? `<label class="verify-toggle"><input type="checkbox" data-verify-member="${m.id}" ${m.verified ? 'checked' : ''}><span>Compte vérifié</span></label>` : '<div class="verify-toggle fixed"><span>Compte administrateur</span></div>'}
           <button class="small-btn" type="submit">Enregistrer</button>
           ${profile.role === 'superadmin' && m.id !== user.id && m.role !== 'superadmin' ? `<button class="danger-btn" type="button" data-delete-member="${m.id}" data-member-name="${esc(m.username)}">Supprimer le compte</button>` : ''}
         </form>`).join('') || '<div class="empty">Aucun membre.</div>'}
@@ -287,6 +322,16 @@ async function deleteMember(memberId, username, button) {
   adminSection = 'membres';
   await loadData();
   notify('Le compte de ' + username + ' a été supprimé.');
+}
+
+async function setMemberVerified(memberId, isVerified, input) {
+  input.disabled = true;
+  const { error } = await supabase.rpc('admin_set_member_verified', { p_user_id: memberId, p_verified: isVerified });
+  input.disabled = false;
+  if (error) { input.checked = !isVerified; return notify(error.message || 'Impossible de modifier la vérification.'); }
+  adminSection = 'membres';
+  await loadData();
+  notify(isVerified ? 'Compte vérifié : le membre a maintenant accès à SUP-5.' : 'Vérification retirée : accès suspendu.');
 }
 
 async function saveMember(event) {
