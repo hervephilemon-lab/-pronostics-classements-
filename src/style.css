@@ -85,3 +85,11 @@
 .danger-btn:disabled { opacity: .55; cursor: wait; }
 
 .class-answer-hint { font-size: .82rem; }
+
+/* Pull-to-refresh pour l'application mobile */
+html,body{overscroll-behavior-y:contain}
+.pull-refresh-indicator{position:fixed;z-index:9999;top:0;left:50%;transform:translate(-50%,-54px);display:flex;align-items:center;gap:9px;padding:9px 15px;border:1px solid #ffffff20;border-radius:999px;background:#151d2f;color:#e8edf8;box-shadow:0 8px 25px #0006;font:600 11px 'DM Sans',sans-serif;pointer-events:none;transition:transform .16s ease,opacity .16s ease;opacity:.95;white-space:nowrap}
+.pull-refresh-spinner{width:15px;height:15px;border:2px solid #77839b;border-top-color:#e4e8ef;border-radius:50%;display:block}
+.pull-refresh-indicator.is-refreshing .pull-refresh-spinner{animation:sup5-refresh-spin .7s linear infinite}
+.pull-refresh-indicator.pull-ready{border-color:#aeb8c8;color:#fff}
+@keyframes sup5-refresh-spin{to{transform:rotate(360deg)}}
