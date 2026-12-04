@@ -51,7 +51,7 @@ function renderAuth() {
   $('#app').innerHTML = `
     <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><span class="credit-pill">DÉFIS ENTRE ÉTUDIANTS</span></header>
     <main>
-      <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS</div><h1>Qui relèvera <span>le défi&nbsp;?</span></h1><p>La prépa te prend tes nuits. SUP-5 peut au moins te faire gagner un gode.</p><div class="demo-note">SUP-5 · ICI, LES GODES VALENT PLUS QUE LES ECTS</div></section>
+      <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS</div><h1>Qui relèvera <span>le défi&nbsp;?</span></h1><p>La prépa te prend tes nuits. SUP-5 peut au moins te faire gagner un compas.</p><div class="demo-note">SUP-5 · ICI, LES COMPAS VALENT PLUS QUE LES ECTS</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
       <section class="panel auth-panel">
         <div class="tabs auth-tabs"><button class="active" data-auth-tab="login">Connexion</button><button data-auth-tab="signup">Créer un compte</button></div>
@@ -196,7 +196,7 @@ function renderChallenges() {
         <label class="form-label">Matière</label><select name="subject_id" required>${subjects.map((s) => `<option value="${s.id}" ${s.id===subjectId?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
         <label class="form-label">Ton adversaire</label><div class="opponent-picker">${opponents.map((m, i) => `<label class="opponent-choice"><input type="radio" name="opponent_id" value="${m.id}" ${i === 0 ? 'checked' : ''} required><span class="opponent-choice-avatar">${avatar(m)}</span><span class="opponent-choice-name">${esc(m.username)}</span><span class="opponent-choice-check">✓</span></label>`).join('')}</div>
         <label class="form-label">Le défi</label><input name="title" required minlength="4" maxlength="180" placeholder="Ex. Qui survivra le mieux au prochain DS ?">
-        <label class="form-label">Objet misé par chacun</label><input name="stake_item" required minlength="2" maxlength="100" placeholder="Ex. un gode">
+        <label class="form-label">Objet misé par chacun</label><input name="stake_item" required minlength="2" maxlength="100" placeholder="Ex. un compas">
         <button class="primary-btn block-btn" type="submit">Envoyer le défi</button>
       </form>` : subjects.length ? '<div class="empty">Il faut au moins un autre utilisateur inscrit pour lancer un défi.</div>' : '<div class="empty">Ajoute d’abord une matière depuis l’administration.</div>'}
     </aside>
@@ -333,7 +333,7 @@ async function acceptChallenge(id) {
   const { error } = await supabase.rpc('accept_challenge', {p_challenge_id:id});
   if (error) return notify(error.message);
   await loadData();
-  notify('Défi accepté ! Prépare tes neurones… et ton gode.');
+  notify('Défi accepté ! Prépare tes neurones… et ton compas.');
 }
 
 async function settleChallenge(winnerId, challengeId) {
