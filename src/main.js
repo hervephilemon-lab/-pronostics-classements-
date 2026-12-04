@@ -149,6 +149,8 @@ function render() {
   document.querySelectorAll('[data-admin-section]').forEach((button) => button.addEventListener('click', () => { adminSection = button.dataset.adminSection; render(); }));
   document.querySelectorAll('[data-save-member]').forEach((form) => form.addEventListener('submit', saveMember));
   document.querySelectorAll('[data-delete-member]').forEach((button) => button.addEventListener('click', () => deleteMember(button.dataset.deleteMember, button.dataset.memberName, button)));
+  document.querySelectorAll('[data-change-avatar]').forEach((button) => button.addEventListener('click', () => document.querySelector(`[data-member-avatar-file="${button.dataset.changeAvatar}"]`)?.click()));
+  document.querySelectorAll('[data-member-avatar-file]').forEach((input) => input.addEventListener('change', uploadMemberAvatar));
 }
 
 function avatar(userData, sizeClass='') {
@@ -227,7 +229,7 @@ function renderAdmin() {
       <p class="muted">Modifie les pseudos et les rôles. Seul le superadministrateur peut supprimer un compte.</p>
       <div class="member-management">
         ${members.map((m) => `<form class="member-manage-row" data-save-member="${m.id}">
-          <div class="member-manage-person">${avatar(m)}<div><b>${esc(m.username)}</b><small>${m.id === user.id ? 'Ton compte' : (m.role === 'superadmin' ? 'Superadministrateur' : m.role === 'admin' ? 'Administrateur' : 'Membre')}</small></div></div>
+          <div class="member-manage-person">${avatar(m)}<div><b>${esc(m.username)}</b><small>${m.id === user.id ? 'Ton compte' : (m.role === 'superadmin' ? 'Superadministrateur' : m.role === 'admin' ? 'Administrateur' : 'Membre')}</small>${profile.role === 'superadmin' ? `<button class="small-btn" type="button" data-change-avatar="${m.id}">Changer la photo</button><input type="file" accept="image/png,image/jpeg,image/webp" data-member-avatar-file="${m.id}" hidden>` : ''}</div></div>
           <label><span>Pseudo</span><input name="username" value="${esc(m.username)}" minlength="2" maxlength="24" ${profile.role !== 'superadmin' ? 'disabled title="Seul le superadministrateur peut modifier les pseudos"' : ''} required></label>
           ${m.role === 'superadmin' && m.id === user.id ? '<div class="member-role-fixed"><span>Rôle</span><b>👑 Superadministrateur</b></div>' : `<label><span>Rôle</span><select name="role"><option value="user" ${m.role === 'user' ? 'selected' : ''}>Membre</option><option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Administrateur</option>${profile.role === 'superadmin' ? `<option value="superadmin" ${m.role === 'superadmin' ? 'selected' : ''}>Superadministrateur</option>` : ''}</select></label>`}
           <button class="small-btn" type="submit">Enregistrer</button>
@@ -387,6 +389,52 @@ async function uploadAvatar(event) {
     notify(`Impossible d’enregistrer la photo : ${error.message || 'erreur inconnue'}`);
   } finally {
     if (button) { button.disabled = false; button.classList.remove('uploading'); }
+    input.value = '';
+  }
+}
+
+async function uploadMemberAvatar(event) {
+  const input = event.currentTarget;
+  const memberId = input.dataset.memberAvatarFile;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (profile?.role !== 'superadmin') {
+    input.value = '';
+    return notify('Seul le superadministrateur peut modifier les photos des membres.');
+  }
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
+    input.value = '';
+    return notify('Choisis une image JPG, PNG ou WEBP.');
+  }
+  if (file.size > 3 * 1024 * 1024) {
+    input.value = '';
+    return notify('La photo doit faire 3 Mo maximum.');
+  }
+  const button = document.querySelector(`[data-change-avatar="${memberId}"]`);
+  if (button) { button.disabled = true; button.textContent = 'Envoi…'; }
+  try {
+    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = `${memberId}/avatar.${extension}`;
+    const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, {
+      upsert: true,
+      contentType: file.type,
+      cacheControl: '3600'
+    });
+    if (uploadError) throw uploadError;
+    const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+    const avatarUrl = `${data.publicUrl}?t=${Date.now()}`;
+    const { error } = await supabase.rpc('superadmin_set_member_avatar', {
+      p_user_id: memberId,
+      p_avatar_url: avatarUrl
+    });
+    if (error) throw error;
+    await loadData();
+    notify('Photo du membre mise à jour.');
+  } catch (error) {
+    console.error('Erreur photo membre :', error);
+    notify(`Impossible de modifier la photo : ${error.message || 'erreur inconnue'}`);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = 'Changer la photo'; }
     input.value = '';
   }
 }
