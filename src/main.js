@@ -401,7 +401,6 @@ async function editProfile() {
   await loadData(); notify('Pseudo mis à jour.');
 }
 
-async 
 async function init() {
   if (!supabase) {
     render();
