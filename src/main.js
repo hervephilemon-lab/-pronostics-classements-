@@ -222,7 +222,7 @@ function challengeCard(c, adminMode=false) {
 
 function renderChallenges() {
   const open = challenges.filter((c) => ['pending','accepted'].includes(c.status) && (c.challenger_id === user.id || c.opponent_id === user.id));
-  const opponents = members.filter((m) => m.id !== user.id);
+  const opponents = members.filter((m) => m.id !== user.id && (m.verified || ['admin','superadmin'].includes(m.role)));
   return `<section class="content-grid challenge-layout">
     <div class="panel"><div class="panel-head"><div><div class="section-label">MES DÉFIS EN COURS</div><h2>Mes paris</h2></div><span class="tag">${open.length} défi(s)</span></div>
       <div class="challenge-list">${open.length ? open.map((c) => challengeCard(c)).join('') : '<div class="empty">Tu n’as aucun pari en cours. Lance un défi ou attends qu’un camarade te défie.</div>'}</div>
@@ -247,7 +247,8 @@ function renderMyChallenges() {
 }
 
 function renderLeaderboard() {
-  const stats = members.map((m) => ({...m, wins: challenges.filter((c) => c.status === 'settled' && c.winner_id === m.id).length}))
+  const visibleMembers = members.filter((m) => m.verified || ['admin','superadmin'].includes(m.role));
+  const stats = visibleMembers.map((m) => ({...m, wins: challenges.filter((c) => c.status === 'settled' && c.winner_id === m.id).length}))
     .sort((a,b) => b.wins-a.wins || a.username.localeCompare(b.username));
   return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">LES JOUEURS</div><h2>Classement des victoires</h2></div><span class="tag">${stats.length} joueur(s)</span></div>
     ${stats.length ? stats.map((p,i) => `<div class="rank-row"><span class="rank-number">${String(i+1).padStart(2,'0')}</span>${avatar(p)}<div class="person-name">${esc(p.username)}${verifiedBadge(p)}${p.id===user.id?'<small>Toi</small>':''}</div><b class="leader-credits">${p.wins} victoire(s)</b></div>`).join('') : '<div class="empty">Aucun joueur pour le moment.</div>'}
@@ -259,6 +260,7 @@ function renderAdmin() {
   const pending = challenges.filter((c) => c.status === 'pending');
   const pendingMembers = members.filter((m) => m.role === 'user' && !m.verified)
     .sort((a,b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+  const visibleMembers = members.filter((m) => m.verified || ['admin','superadmin'].includes(m.role));
   const verificationPanel = `
     <section class="panel wide-admin verification-panel">
       <div class="panel-head"><div><div class="section-label">ACCÈS AU SITE</div><h2>Demandes de vérification</h2></div><span class="tag pending-count">${pendingMembers.length} en attente</span></div>
@@ -272,10 +274,10 @@ function renderAdmin() {
     </section>`;
   const memberPanel = `
     <section class="panel wide-admin">
-      <div class="panel-head"><div><div class="section-label">GESTION DES COMPTES</div><h2>Les membres de SUP-5</h2></div><span class="tag">${members.length} membre(s)</span></div>
+      <div class="panel-head"><div><div class="section-label">GESTION DES COMPTES</div><h2>Les membres de SUP-5</h2></div><span class="tag">${visibleMembers.length} membre(s)</span></div>
       <p class="muted">Modifie les pseudos et les rôles. Seul le superadministrateur peut supprimer un compte.</p>
       <div class="member-management">
-        ${members.map((m) => `<form class="member-manage-row" data-save-member="${m.id}">
+        ${visibleMembers.map((m) => `<form class="member-manage-row" data-save-member="${m.id}">
           <div class="member-manage-person">${avatar(m)}<div><b>${esc(m.username)}${verifiedBadge(m)}</b><small>${m.id === user.id ? 'Ton compte' : (m.role === 'superadmin' ? 'Superadministrateur' : m.role === 'admin' ? 'Administrateur' : 'Membre')}</small>${profile.role === 'superadmin' ? `<button class="small-btn" type="button" data-change-avatar="${m.id}">Changer la photo</button><input type="file" accept="image/png,image/jpeg,image/webp" data-member-avatar-file="${m.id}" hidden>` : ''}</div></div>
           <label><span>Pseudo</span><input name="username" value="${esc(m.username)}" minlength="2" maxlength="24" ${profile.role !== 'superadmin' ? 'disabled title="Seul le superadministrateur peut modifier les pseudos"' : ''} required></label>
           ${m.role === 'superadmin' && m.id === user.id ? '<div class="member-role-fixed"><span>Rôle</span><b>👑 Superadministrateur</b></div>' : `<label><span>Rôle</span><select name="role"><option value="user" ${m.role === 'user' ? 'selected' : ''}>Membre</option><option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Administrateur</option>${profile.role === 'superadmin' ? `<option value="superadmin" ${m.role === 'superadmin' ? 'selected' : ''}>Superadministrateur</option>` : ''}</select></label>`}
@@ -301,7 +303,7 @@ function renderAdmin() {
     <div class="admin-subtabs">
       <button class="${adminSection === 'defis' ? 'active' : ''}" data-admin-section="defis">Défis</button>
       <button class="${adminSection === 'verification' ? 'active' : ''}" data-admin-section="verification">À vérifier (${pendingMembers.length})</button>
-      <button class="${adminSection === 'membres' ? 'active' : ''}" data-admin-section="membres">Tous les membres (${members.length})</button>
+      <button class="${adminSection === 'membres' ? 'active' : ''}" data-admin-section="membres">Membres (${visibleMembers.length})</button>
     </div>
     ${adminSection === 'membres' ? memberPanel : adminSection === 'verification' ? verificationPanel : moderationPanel}
   </section>`;
