@@ -158,3 +158,24 @@
 .verification-empty b{color:#dce6ff;font-size:14px}
 .verification-empty small{color:#8999b8;font-size:11px}
 @media(max-width:760px){.pending-member-row{align-items:stretch;flex-direction:column;gap:13px}.pending-member-row .verify-toggle{width:100%;white-space:normal}}
+
+
+/* Tri des défis : contrôle plus soigné, dates et regroupement par matière */
+.challenge-list-tools{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+.challenge-sort-control{display:inline-flex;align-items:center;gap:7px;padding:5px 7px 5px 10px;border:1px solid #536a9d;border-radius:11px;background:linear-gradient(135deg,#26385e,#1b2946);box-shadow:0 4px 14px #0002;color:#cbd7f7;transition:border-color .15s,background .15s}
+.challenge-sort-control:hover{border-color:#9aabf4;background:linear-gradient(135deg,#304574,#202f50)}
+.challenge-sort-control .sort-icon{font-size:17px;color:#b9c8ff;line-height:1}
+.challenge-sort-control .sort-label{font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#9eafd9}
+.challenge-sort-control select{appearance:none;-webkit-appearance:none;min-height:32px;max-width:145px;padding:6px 26px 6px 9px;border:1px solid #ffffff17;border-radius:7px;background:linear-gradient(45deg,transparent 50%,#b9c8ff 50%) calc(100% - 12px) 13px/5px 5px no-repeat,linear-gradient(135deg,#b9c8ff 50%,transparent 50%) calc(100% - 8px) 13px/5px 5px no-repeat,#111d35;color:#edf1ff;font:600 11px 'DM Sans';cursor:pointer}
+.challenge-sort-control select:focus{outline:2px solid #91a5ff;outline-offset:2px}
+.challenge-sort-control option{background:#17223a;color:#fff}
+.challenge-date{display:flex;align-items:center;gap:6px;margin:-4px 0 10px;color:#8292b4;font-size:10px;font-weight:500}
+.challenge-date span{font-size:14px;color:#aabaff}
+.subject-challenge-group{display:grid;gap:10px}
+.subject-group-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border:1px solid #52699e66;border-left:3px solid #91a5ff;border-radius:10px;background:linear-gradient(90deg,#26385eaa,#1b294655)}
+.subject-group-heading>div{display:flex;align-items:center;gap:10px;min-width:0}
+.subject-group-mark{display:grid;place-items:center;width:27px;height:27px;flex-shrink:0;border-radius:8px;background:#8198f52a;color:#b8c8ff;font-size:16px}
+.subject-group-heading h3{margin:0;color:#e5ebff;font:700 13px Manrope,sans-serif;letter-spacing:.2px;overflow-wrap:anywhere}
+.subject-group-count{flex-shrink:0;padding:5px 9px;border:1px solid #8299f544;border-radius:20px;background:#8299f51a;color:#c7d3ff;font-size:10px;font-weight:700}
+.subject-group-list{padding-left:12px;border-left:1px solid #647cb455}
+@media(max-width:760px){.panel-head{align-items:flex-start;flex-direction:column}.challenge-list-tools{width:100%;justify-content:space-between}.challenge-sort-control{flex:1;justify-content:space-between}.challenge-sort-control select{max-width:160px}.subject-group-list{padding-left:8px}}
