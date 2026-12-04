@@ -86,3 +86,46 @@
 .danger-btn:disabled { opacity: .55; cursor: wait; }
 
 .class-answer-hint { font-size: .82rem; }
+
+
+/* Matière : champ de sélection plus visible dans le formulaire de défi */
+#create-challenge > label.form-label:first-child{
+  display:block;
+  color:#c6d1ff;
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:1.1px;
+  text-transform:uppercase;
+  margin-bottom:-3px;
+}
+#create-challenge select[name="subject_id"]{
+  appearance:none;
+  -webkit-appearance:none;
+  width:100%;
+  min-height:56px;
+  padding:15px 48px 15px 17px;
+  border:2px solid #8b9fff;
+  border-radius:12px;
+  background:
+    linear-gradient(45deg,transparent 50%,#d7c5ff 50%) calc(100% - 21px) 23px/7px 7px no-repeat,
+    linear-gradient(135deg,#d7c5ff 50%,transparent 50%) calc(100% - 16px) 23px/7px 7px no-repeat,
+    linear-gradient(110deg,#26365b,#202b4a);
+  color:#fff;
+  font:700 16px 'DM Sans',sans-serif;
+  box-shadow:0 0 0 3px #8b9fff20,0 8px 22px #0003;
+  cursor:pointer;
+  transition:border-color .15s,box-shadow .15s,transform .15s;
+}
+#create-challenge select[name="subject_id"]:hover{
+  border-color:#c0a5ff;
+  box-shadow:0 0 0 4px #a98bff30,0 10px 26px #0004;
+}
+#create-challenge select[name="subject_id"]:focus{
+  outline:none;
+  border-color:#c4a8ff;
+  box-shadow:0 0 0 4px #a98bff45,0 0 22px #9a7aff35;
+}
+#create-challenge select[name="subject_id"] option{
+  background:#17223a;
+  color:#fff;
+}
