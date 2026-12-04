@@ -18,6 +18,7 @@ let busy = false;
 let authMode = 'login';
 let passwordRecovery = false;
 let realtimeChannel = null;
+let refreshing = false;
 let myChallengeSort = 'recent';
 let allChallengeSort = 'recent';
 
@@ -33,14 +34,14 @@ function notify(message) {
 }
 
 async function loadData() {
-  if (!supabase || !user) return;
+  if (!supabase || !user) return false;
   const profileRes = await supabase.from('profiles').select('id,username,role,avatar_url,verified').eq('id', user.id).single();
-  if (profileRes.error) { notify(profileRes.error.message); return; }
+  if (profileRes.error) { notify(profileRes.error.message); return false; }
   profile = profileRes.data;
   if (!profile.verified && !['admin','superadmin'].includes(profile.role)) {
     subjects = []; members = []; challenges = [];
     render();
-    return;
+    return true;
   }
   const [subjectsRes, membersRes, challengesRes] = await Promise.all([
     supabase.from('subjects').select('id,name,created_at').order('name'),
@@ -48,12 +49,51 @@ async function loadData() {
     supabase.from('challenges').select('id,subject_id,challenger_id,opponent_id,title,stake_item,status,winner_id,created_at,accepted_at,settled_at,subjects(name),challenger:profiles!challenges_challenger_id_fkey(username,avatar_url,verified),opponent:profiles!challenges_opponent_id_fkey(username,avatar_url,verified),winner:profiles!challenges_winner_id_fkey(username,verified)').order('created_at', { ascending: false })
   ]);
   const error = subjectsRes.error || membersRes.error || challengesRes.error;
-  if (error) { notify(error.message); return; }
+  if (error) { notify(error.message); return false; }
   subjects = subjectsRes.data || [];
   members = membersRes.data || [];
   challenges = challengesRes.data || [];
   if (!subjects.some((s) => s.id === subjectId)) subjectId = subjects[0]?.id || '';
   render();
+  return true;
+}
+
+function setRefreshButtons(isRefreshing) {
+  document.querySelectorAll('[data-refresh-page]').forEach((button) => {
+    button.disabled = isRefreshing;
+    button.classList.toggle('is-refreshing', isRefreshing);
+    button.innerHTML = `<span class="refresh-symbol" aria-hidden="true">↻</span><span>${isRefreshing ? 'Actualisation…' : 'Actualiser'}</span>`;
+  });
+}
+
+async function refreshPage() {
+  if (refreshing || !supabase) return;
+  refreshing = true;
+  setRefreshButtons(true);
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (!data.session) {
+      user = null;
+      profile = null;
+      if (realtimeChannel) await supabase.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+      render();
+      notify('Ta session a expiré. Reconnecte-toi pour continuer.');
+      return;
+    }
+    user = data.session.user;
+    const updated = await loadData();
+    if (!updated) return;
+    ensureRealtime();
+    notify('✅ Les données sont à jour.');
+  } catch (error) {
+    console.error('Erreur lors de l’actualisation de SUP-5 :', error);
+    notify('Impossible d’actualiser pour le moment. Vérifie ta connexion puis réessaie.');
+  } finally {
+    refreshing = false;
+    setRefreshButtons(false);
+  }
 }
 
 function sortChallenges(list, mode) {
@@ -93,7 +133,7 @@ function verifiedBadge(person) {
 function renderPending() {
   const name = esc(profile?.username || 'Membre');
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><button class="ghost" id="pending-logout">Déconnexion</button></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="topbar-actions"><button class="refresh-btn" id="pending-refresh" data-refresh-page type="button" title="Actualiser les données"><span class="refresh-symbol" aria-hidden="true">↻</span><span>Actualiser</span></button><button class="ghost" id="pending-logout">Déconnexion</button></div></header>
     <main>
       <section class="hero"><div class="eyebrow">BIENVENUE SUR SUP-5</div><h1>Encore un peu de <span>patience&nbsp;!</span></h1><p>Ton compte a bien été créé, ${name}. Un administrateur doit vérifier ton identité avant de t'ouvrir l'accès au site.</p></section>
       <section class="panel pending-panel">
@@ -109,6 +149,7 @@ function renderPending() {
       </section>
       <footer><span>SUP-5</span><span>Validation des nouveaux membres</span></footer>
     </main>`;
+  $('#pending-refresh')?.addEventListener('click', refreshPage);
   $('#pending-logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; render(); });
 }
 
@@ -271,7 +312,7 @@ function render() {
   const tabs = [['defis','Défis'],['historique','Tous les défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="profile-btn">${esc(profile.username)}${verifiedBadge(profile)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="refresh-btn" data-refresh-page type="button" title="Actualiser les données" aria-label="Actualiser les données"><span class="refresh-symbol" aria-hidden="true">↻</span><span>Actualiser</span></button><button class="ghost" id="profile-btn">${esc(profile.username)}${verifiedBadge(profile)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
     <main>
       <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE FUTURS POLYTECHNICIENS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Deux cerveaux (plus ou moins frais), une matière et un objet en jeu. Que le meilleur survive au prochain DS.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
       <section class="subject-row"><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
@@ -279,6 +320,7 @@ function render() {
       ${tab==='defis' ? renderChallenges() : tab==='historique' ? renderMyChallenges() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
       <footer><span>SUP-5</span><span>2026-2027</span></footer>
     </main>`;
+  document.querySelectorAll('[data-refresh-page]').forEach((button) => button.addEventListener('click', refreshPage));
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
   $('#my-challenge-sort')?.addEventListener('change', (event) => { myChallengeSort = event.target.value; render(); });
   $('#all-challenge-sort')?.addEventListener('change', (event) => { allChallengeSort = event.target.value; render(); });
