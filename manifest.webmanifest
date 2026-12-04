@@ -1,0 +1,19 @@
+{
+  "name": "SUP-5",
+  "short_name": "SUP-5",
+  "description": "Les défis entre étudiants",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090f20",
+  "theme_color": "#111827",
+  "icons": [
+    {
+      "src": "/sup5-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
