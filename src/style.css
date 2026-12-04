@@ -145,3 +145,16 @@
 .verify-toggle input{appearance:auto!important;-webkit-appearance:checkbox!important;width:17px!important;height:17px;min-width:17px;margin:0;accent-color:#7797ff;cursor:pointer}
 .verify-toggle.fixed{cursor:default;opacity:.65}
 @media(max-width:760px){.pending-panel{padding:22px 18px}.verify-toggle{grid-column:1/-1}}
+
+
+/* Onglet dédié aux vérifications des nouveaux membres */
+.pending-member-list{display:grid;gap:12px;margin-top:18px}
+.pending-member-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px;background:#101a2d;border:1px solid #e4b85c35;border-radius:12px}
+.pending-member-row .member-manage-person{flex:1}
+.pending-member-row .verify-toggle{background:#26395d;border-color:#7895ed}
+.pending-count{background:#493b25;border-color:#b78b3f66;color:#f2d18a}
+.verification-empty{display:grid;justify-items:center;gap:9px}
+.verification-empty>span{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#1b493d;color:#8de0bd;font-size:23px}
+.verification-empty b{color:#dce6ff;font-size:14px}
+.verification-empty small{color:#8999b8;font-size:11px}
+@media(max-width:760px){.pending-member-row{align-items:stretch;flex-direction:column;gap:13px}.pending-member-row .verify-toggle{width:100%;white-space:normal}}
