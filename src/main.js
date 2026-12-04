@@ -19,6 +19,10 @@ let authMode = 'login';
 let passwordRecovery = false;
 let realtimeChannel = null;
 let refreshing = false;
+let pullStartY = 0;
+let pullDistance = 0;
+let pullTracking = false;
+let pullTriggered = false;
 let myChallengeSort = 'recent';
 let allChallengeSort = 'recent';
 
@@ -94,6 +98,79 @@ async function refreshPage() {
     refreshing = false;
     setRefreshButtons(false);
   }
+}
+
+function setupMobilePullToRefresh() {
+  if (window.__sup5PullRefreshReady) return;
+  window.__sup5PullRefreshReady = true;
+
+  const indicator = document.createElement('div');
+  indicator.id = 'sup5-pull-indicator';
+  indicator.setAttribute('role', 'status');
+  indicator.setAttribute('aria-live', 'polite');
+  indicator.innerHTML = '<span class="pull-refresh-icon" aria-hidden="true">↻</span><span class="pull-refresh-label">Tirer pour actualiser</span>';
+  document.body.appendChild(indicator);
+
+  const label = indicator.querySelector('.pull-refresh-label');
+  const icon = indicator.querySelector('.pull-refresh-icon');
+  const threshold = 76;
+  const reset = () => {
+    pullTracking = false;
+    pullDistance = 0;
+    pullTriggered = false;
+    indicator.classList.remove('pull-visible', 'pull-loading');
+    indicator.style.setProperty('--pull-offset', '-58px');
+    label.textContent = 'Tirer pour actualiser';
+  };
+
+  document.addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 1 || refreshing || window.scrollY > 0) return;
+    const target = event.target;
+    if (target.closest('input, textarea, select, button, a, [contenteditable="true"]')) return;
+    pullStartY = event.touches[0].clientY;
+    pullDistance = 0;
+    pullTracking = true;
+    pullTriggered = false;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (event) => {
+    if (!pullTracking || event.touches.length !== 1 || window.scrollY > 0) return;
+    const distance = event.touches[0].clientY - pullStartY;
+    if (distance <= 0) {
+      pullDistance = 0;
+      indicator.classList.remove('pull-visible');
+      return;
+    }
+    pullDistance = Math.min(distance * 0.58, 96);
+    if (distance > 6) {
+      event.preventDefault();
+      indicator.classList.add('pull-visible');
+      indicator.style.setProperty('--pull-offset', `${Math.max(-8, -58 + pullDistance)}px`);
+      const ready = distance >= threshold;
+      label.textContent = ready ? 'Relâcher pour actualiser' : 'Tirer pour actualiser';
+      icon.textContent = ready ? '↓' : '↻';
+      indicator.classList.toggle('pull-ready', ready);
+    }
+  }, { passive: false });
+
+  const finish = () => {
+    if (!pullTracking) return;
+    const shouldRefresh = pullDistance >= threshold && !pullTriggered && !refreshing;
+    pullTracking = false;
+    if (!shouldRefresh) {
+      reset();
+      return;
+    }
+    pullTriggered = true;
+    indicator.classList.add('pull-visible', 'pull-loading');
+    indicator.classList.remove('pull-ready');
+    indicator.style.setProperty('--pull-offset', '12px');
+    label.textContent = 'Actualisation…';
+    icon.textContent = '↻';
+    refreshPage().finally(reset);
+  };
+  document.addEventListener('touchend', finish, { passive: true });
+  document.addEventListener('touchcancel', reset, { passive: true });
 }
 
 function sortChallenges(list, mode) {
@@ -706,4 +783,5 @@ async function init() {
   if (user) { await loadData(); ensureRealtime(); }
   else render();
 }
+setupMobilePullToRefresh();
 init();
