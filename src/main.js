@@ -501,13 +501,8 @@ async function createChallenge(event) {
     stake_item: String(data.get('stake_item')).trim()
   }).select('id').single();
   if (error) return notify('❌ Le défi n’a pas pu être envoyé : ' + error.message);
-  const { data: mailResult, error: mailError } = await supabase.functions.invoke('send-challenge-email', { body: { challenge_id: created.id } });
   await loadData();
-  if (mailError || mailResult?.email_sent === false) {
-    notify(`✅ Défi envoyé à ${opponentName} ! Il apparaît dans ses défis en attente. (L’e-mail de notification n’a pas pu être envoyé.)`);
-  } else {
-    notify(`✅ Défi envoyé à ${opponentName} ! Il recevra une notification par e-mail.`);
-  }
+  notify(`✅ Défi envoyé à ${opponentName} ! Il apparaît dans ses défis en attente sur SUP-5.`);
 }
 
 async function acceptChallenge(id) {
