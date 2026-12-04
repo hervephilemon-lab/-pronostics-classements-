@@ -199,3 +199,14 @@
 .refresh-btn.is-refreshing .refresh-symbol{animation:sup5-refresh-spin .8s linear infinite}
 @keyframes sup5-refresh-spin{to{transform:rotate(360deg)}}
 @media(max-width:760px){.topbar-actions{gap:5px}.refresh-btn{padding:7px 8px;gap:4px;font-size:9px}.user-area .refresh-btn{padding:7px 6px}}
+
+
+/* Pull-to-refresh tactile sur mobile : geste vers le bas depuis le haut de page */
+html,body{overscroll-behavior-y:contain}
+#sup5-pull-indicator{position:fixed;z-index:9999;top:0;left:50%;display:flex;align-items:center;gap:9px;padding:10px 16px;border:1px solid #536a9d;border-radius:0 0 14px 14px;background:rgba(20,30,54,.97);color:#e4eaff;font:600 11px 'DM Sans',sans-serif;box-shadow:0 8px 24px #0005;opacity:0;pointer-events:none;transform:translate(-50%,var(--pull-offset,-58px));transition:opacity .15s,transform .12s}
+#sup5-pull-indicator.pull-visible{opacity:1}
+#sup5-pull-indicator.pull-ready{border-color:#9aabf4;color:#fff}
+#sup5-pull-indicator.pull-loading{opacity:1;transform:translate(-50%,12px);border-color:#9aabf4}
+.pull-refresh-icon{display:inline-block;font-size:17px;line-height:1}
+#sup5-pull-indicator.pull-loading .pull-refresh-icon{animation:sup5-refresh-spin .8s linear infinite}
+@media(min-width:761px){#sup5-pull-indicator{display:none}}
