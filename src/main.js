@@ -476,7 +476,7 @@ function setupPullToRefresh() {
   }, { passive: true });
 }
 
-function init() {
+async function init() {
   if (!supabase) {
     render();
     return;
