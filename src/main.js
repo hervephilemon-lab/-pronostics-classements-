@@ -26,6 +26,53 @@ let pullTriggered = false;
 let myChallengeSort = 'recent';
 let allChallengeSort = 'recent';
 
+
+const VAPID_PUBLIC_KEY = 'BDg5BS30pH_GBXvu7_pIxmOR3GucGKj5cfVVmqw70j7Vo8ZuSgP_WOvuMLGpNIZ1DAGLIUrVC5stYD3Xv0cC8mE';
+async function enablePushNotifications() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    return notify('Les notifications push ne sont pas compatibles avec ce navigateur.');
+  }
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+    return notify('Les notifications nécessitent une connexion sécurisée HTTPS.');
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') return notify('Autorise les notifications dans les réglages de ton téléphone.');
+    const registration = await navigator.serviceWorker.register('/sw.js');
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      });
+    }
+    const { error } = await supabase.functions.invoke('push-notifications', {
+      body: { action: 'subscribe', subscription: subscription.toJSON() }
+    });
+    if (error) throw error;
+    notify('🔔 Notifications activées sur cet appareil !');
+  } catch (error) {
+    console.error('Activation notifications :', error);
+    notify('Impossible d’activer les notifications : ' + (error.message || 'erreur inconnue'));
+  }
+}
+function urlBase64ToUint8Array(value) {
+  const padding = '='.repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+}
+async function sendPushNotification(userId, challengeId, event) {
+  try {
+    const { error } = await supabase.functions.invoke('push-notifications', {
+      body: { action: 'send', user_id: userId, challenge_id: challengeId, event }
+    });
+    if (error) console.warn('Notification non envoyée :', error.message);
+  } catch (error) {
+    console.warn('Notification non envoyée :', error);
+  }
+}
+
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -388,7 +435,7 @@ function render() {
   const tabs = [['defis','Défis'],['historique','Tous les défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="profile-btn">${esc(profile.username)}${verifiedBadge(profile)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="push-enable" title="Activer les notifications">🔔 Notifications</button><button class="ghost" id="profile-btn">${esc(profile.username)}${verifiedBadge(profile)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
     <main>
       <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE FUTURS POLYTECHNICIENS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Deux cerveaux (plus ou moins frais), une matière et un objet en jeu. Que le meilleur survive au prochain DS.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
       <section class="subject-row"><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
@@ -401,6 +448,7 @@ function render() {
   $('#all-challenge-sort')?.addEventListener('change', (event) => { allChallengeSort = event.target.value; render(); });
   $('#logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; tab = 'defis'; render(); });
   $('#profile-btn').addEventListener('click', editProfile);
+  $('#push-enable')?.addEventListener('click', enablePushNotifications);
   $('#avatar-trigger')?.addEventListener('click', () => $('#avatar-upload')?.click());
   $('#avatar-upload')?.addEventListener('change', uploadAvatar);
   $('#create-challenge')?.addEventListener('submit', createChallenge);
@@ -618,6 +666,7 @@ async function createChallenge(event) {
     stake_item: String(data.get('stake_item')).trim()
   }).select('id').single();
   if (error) return notify('❌ Le défi n’a pas pu être envoyé : ' + error.message);
+  await sendPushNotification(opponentId, created.id, 'new_challenge');
   await loadData();
   notify(`✅ Défi envoyé à ${opponentName} ! Il apparaît dans ses défis en attente sur SUP-5.`);
 }
@@ -625,6 +674,8 @@ async function createChallenge(event) {
 async function acceptChallenge(id) {
   const { error } = await supabase.rpc('accept_challenge', {p_challenge_id:id});
   if (error) return notify(error.message);
+  const challenge = challenges.find((item) => item.id === id);
+  if (challenge) await sendPushNotification(challenge.challenger_id, id, 'challenge_accepted');
   await loadData();
   notify('✅ Défi accepté ! Vous êtes maintenant tous les deux engagés. Bonne chance !');
 }
@@ -641,6 +692,8 @@ async function settleChallenge(winnerId, challengeId) {
   if (!window.confirm(`Confirmer le résultat ?\n\n🏆 Gagnant : ${winnerName}\n😬 Perdant : ${loserName}\n🎁 Objet à remettre : ${challenge.stake_item}\n\nLe défi sera définitivement clôturé.`)) return;
   const { error } = await supabase.rpc('settle_challenge', {p_challenge_id:challengeId,p_winner_id:winnerId});
   if (error) return notify('❌ Le résultat n’a pas pu être enregistré : ' + error.message);
+  const otherPlayerId = winnerId === challenge.challenger_id ? challenge.opponent_id : challenge.challenger_id;
+  await sendPushNotification(otherPlayerId, challengeId, 'challenge_result');
   await loadData();
   if (winnerId === user.id) {
     notify(`🏆 Bravo, tu as gagné ! ${loserName} doit te remettre : ${challenge.stake_item}.`);
