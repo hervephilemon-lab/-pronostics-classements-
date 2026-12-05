@@ -233,3 +233,15 @@ html,body{overscroll-behavior-y:contain}
 .activity-empty{padding:30px 12px;text-align:center;color:#8c9bbb;font-size:12px}
 .activity-history{margin:0 10px 10px;padding:11px;border:1px solid #566da5;border-radius:9px;background:#26385e;color:#dce6ff;font:700 11px 'DM Sans';cursor:pointer}
 @media(max-width:760px){.activity-bell{width:33px;height:33px;border-radius:9px;font-size:15px}.activity-popover{position:fixed;top:74px;right:10px;width:min(370px,calc(100vw - 20px));max-height:calc(100vh - 90px)}.topbar .user-area{gap:5px}.topbar .user-area>.ghost{font-size:9px;padding:7px 6px}}
+
+
+/* Likes sur les défis entre joueurs */
+.challenge-card-actions{display:flex;align-items:center;justify-content:flex-end;margin-top:8px}
+.challenge-like{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:6px 11px;border:1px solid #536a9d;border-radius:20px;background:#1a2742;color:#b9c8e8;font:600 11px 'DM Sans',sans-serif;cursor:pointer;transition:all .16s;touch-action:manipulation}
+.challenge-like>span{font-size:17px;line-height:1;color:#aab8d5}
+.challenge-like b{font-size:11px;color:#e5ebff}
+.challenge-like small{font-size:10px;color:#93a3c4}
+.challenge-like:hover{border-color:#e87991;background:#3a263d}
+.challenge-like.liked{border-color:#e66a83;background:#49283a;color:#ffdce4}
+.challenge-like.liked>span{color:#ff718f}
+.challenge-like:disabled{opacity:.6;cursor:wait}
