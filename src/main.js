@@ -10,6 +10,7 @@ let profile = null;
 let subjects = [];
 let members = [];
 let challenges = [];
+let challengeLikes = [];
 let subjectId = '';
 let tab = 'defis';
 let adminSection = 'defis';
@@ -168,16 +169,18 @@ async function loadData() {
     render();
     return true;
   }
-  const [subjectsRes, membersRes, challengesRes] = await Promise.all([
+  const [subjectsRes, membersRes, challengesRes, likesRes] = await Promise.all([
     supabase.from('subjects').select('id,name,created_at').order('name'),
     supabase.from('profiles').select('id,username,avatar_url,role,verified,created_at').order('username'),
-    supabase.from('challenges').select('id,subject_id,challenger_id,opponent_id,title,stake_item,status,winner_id,created_at,accepted_at,settled_at,subjects(name),challenger:profiles!challenges_challenger_id_fkey(username,avatar_url,verified),opponent:profiles!challenges_opponent_id_fkey(username,avatar_url,verified),winner:profiles!challenges_winner_id_fkey(username,verified)').order('created_at', { ascending: false })
+    supabase.from('challenges').select('id,subject_id,challenger_id,opponent_id,title,stake_item,status,winner_id,created_at,accepted_at,settled_at,subjects(name),challenger:profiles!challenges_challenger_id_fkey(username,avatar_url,verified),opponent:profiles!challenges_opponent_id_fkey(username,avatar_url,verified),winner:profiles!challenges_winner_id_fkey(username,verified)').order('created_at', { ascending: false }),
+    supabase.from('challenge_likes').select('challenge_id,user_id')
   ]);
-  const error = subjectsRes.error || membersRes.error || challengesRes.error;
+  const error = subjectsRes.error || membersRes.error || challengesRes.error || likesRes.error;
   if (error) { notify(error.message); return false; }
   subjects = subjectsRes.data || [];
   members = membersRes.data || [];
   challenges = challengesRes.data || [];
+  challengeLikes = likesRes.data || [];
   if (!subjects.some((s) => s.id === subjectId)) subjectId = subjects[0]?.id || '';
   render();
   return true;
@@ -494,6 +497,7 @@ function ensureRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => loadData())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'subjects' }, () => loadData())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'challenges' }, () => loadData())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'challenge_likes' }, () => loadData())
     .subscribe();
 }
 
@@ -537,6 +541,7 @@ function render() {
   $('#avatar-trigger')?.addEventListener('click', () => $('#avatar-upload')?.click());
   $('#avatar-upload')?.addEventListener('change', uploadAvatar);
   $('#create-challenge')?.addEventListener('submit', createChallenge);
+  document.querySelectorAll('[data-like-challenge]').forEach((button) => button.addEventListener('click', () => toggleChallengeLike(button.dataset.likeChallenge, button)));
   document.querySelectorAll('[data-accept-challenge]').forEach((button) => button.addEventListener('click', () => acceptChallenge(button.dataset.acceptChallenge)));
   document.querySelectorAll('[data-winner]').forEach((button) => button.addEventListener('click', () => settleChallenge(button.dataset.winner, button.dataset.challenge)));
   document.querySelectorAll('[data-delete-challenge]').forEach((button) => button.addEventListener('click', () => deleteChallenge(button.dataset.deleteChallenge, button)));
@@ -573,6 +578,9 @@ function challengeCard(c, adminMode=false) {
   const deleteAction = adminMode && profile.role === 'superadmin'
     ? `<button class="danger-btn" type="button" data-delete-challenge="${c.id}">Supprimer ce défi</button>`
     : '';
+  const likes = challengeLikes.filter((like) => like.challenge_id === c.id);
+  const likedByMe = likes.some((like) => like.user_id === user.id);
+  const likeAction = `<button class="challenge-like ${likedByMe ? 'liked' : ''}" type="button" data-like-challenge="${c.id}" aria-pressed="${likedByMe}" aria-label="${likedByMe ? 'Retirer mon j’aime' : 'Aimer ce défi'}"><span aria-hidden="true">${likedByMe ? '♥' : '♡'}</span><b>${likes.length}</b><small>${likes.length > 1 ? 'J’aime' : 'J’aime'}</small></button>`;
   const createdDate = c.created_at && !Number.isNaN(new Date(c.created_at).getTime())
     ? new Date(c.created_at).toLocaleString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
     : 'Date inconnue';
@@ -582,6 +590,7 @@ function challengeCard(c, adminMode=false) {
     <h3>${esc(c.title)}</h3>
     <div class="challenge-players"><div>${avatar(c.challenger)}<b>${esc(challenger)}${verifiedBadge(c.challenger)}</b><small>Propose le défi</small></div><span class="versus">VS</span><div>${avatar(c.opponent)}<b>${esc(opponent)}${verifiedBadge(c.opponent)}</b><small>Adversaire</small></div></div>
     <div class="stake-line"><span>Objet mis en jeu par chacun</span><b>🎁 ${esc(c.stake_item)}</b></div>
+    <div class="challenge-card-actions">${likeAction}</div>
     ${accept}${result}${admin}${deleteAction}
   </article>`;
 }
@@ -736,6 +745,29 @@ async function saveMember(event) {
   adminSection = 'membres';
   await loadData();
   notify('Membre mis à jour.');
+}
+
+
+async function toggleChallengeLike(challengeId, button) {
+  if (!user || button.disabled) return;
+  button.disabled = true;
+  const existing = challengeLikes.find((like) => like.challenge_id === challengeId && like.user_id === user.id);
+  try {
+    if (existing) {
+      const { error } = await supabase.from('challenge_likes')
+        .delete().eq('challenge_id', challengeId).eq('user_id', user.id);
+      if (error) throw error;
+    } else {
+      const { error } = await supabase.from('challenge_likes')
+        .insert({ challenge_id: challengeId, user_id: user.id });
+      if (error && error.code !== '23505') throw error;
+    }
+    await loadData();
+  } catch (error) {
+    console.error('Erreur like défi :', error);
+    notify("Impossible d’enregistrer ton J’aime. Réessaie.");
+    button.disabled = false;
+  }
 }
 
 async function createChallenge(event) {
