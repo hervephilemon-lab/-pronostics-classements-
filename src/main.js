@@ -26,6 +26,80 @@ let pullTriggered = false;
 let myChallengeSort = 'recent';
 let allChallengeSort = 'recent';
 
+let activityOpen = false;
+let activitySeenAt = 0;
+function activityStorageKey() { return user?.id ? `sup5-activity-seen-${user.id}` : ''; }
+function readActivitySeenAt() {
+  try { activitySeenAt = Number(localStorage.getItem(activityStorageKey()) || 0); }
+  catch (_) { activitySeenAt = 0; }
+}
+function markActivitiesSeen() {
+  activitySeenAt = Date.now();
+  try { localStorage.setItem(activityStorageKey(), String(activitySeenAt)); } catch (_) {}
+}
+function getActivityEvents() {
+  const events = [];
+  challenges.forEach((c) => {
+    const challenger = c.challenger?.username || 'Un joueur';
+    const opponent = c.opponent?.username || 'Un joueur';
+    const subject = c.subjects?.name || 'Matière';
+    const base = { challengeId: c.id, subject, title: c.title || 'Défi', stake: c.stake_item || '' };
+    if (c.created_at) events.push({
+      ...base, id: c.id + ':created', at: c.created_at, type: 'created',
+      titleText: 'Nouveau défi lancé', detail: `${challenger} a défié ${opponent}`, dot: 'red', icon: '⚔️'
+    });
+    if (c.accepted_at) events.push({
+      ...base, id: c.id + ':accepted', at: c.accepted_at, type: 'accepted',
+      titleText: 'Défi accepté', detail: `${opponent} a accepté le défi de ${challenger}`, dot: 'green', icon: '🤝'
+    });
+    if (c.settled_at) {
+      const winner = c.winner?.username || 'Un joueur';
+      const loser = c.winner_id === c.challenger_id ? opponent : challenger;
+      events.push({
+        ...base, id: c.id + ':settled', at: c.settled_at, type: 'settled',
+        titleText: 'Résultat validé', detail: `${winner} a remporté le défi face à ${loser}`, dot: 'green', icon: '🏆'
+      });
+    }
+  });
+  return events.sort((a,b) => new Date(b.at) - new Date(a.at)).slice(0, 30);
+}
+function formatActivityDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (seconds < 60) return 'À l’instant';
+  if (seconds < 3600) return `Il y a ${Math.floor(seconds / 60)} min`;
+  if (seconds < 86400) return `Il y a ${Math.floor(seconds / 3600)} h`;
+  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+}
+function renderActivityMenu() {
+  const events = getActivityEvents();
+  const unread = events.filter((event) => new Date(event.at).getTime() > activitySeenAt).length;
+  return `
+    <div class="activity-wrap">
+      <button class="activity-bell" id="activity-toggle" type="button" aria-label="Ouvrir les notifications" aria-expanded="${activityOpen}">
+        <span aria-hidden="true">♟</span><span class="activity-bell-icon">🔔</span>
+        ${unread ? `<span class="activity-count">${unread > 9 ? '9+' : unread}</span>` : ''}
+      </button>
+      ${activityOpen ? `
+        <section class="activity-popover" aria-label="Dernières activités">
+          <div class="activity-heading"><div><b>Notifications</b><small>Les dernières actions sur SUP-5</small></div><button id="activity-close" type="button" aria-label="Fermer">×</button></div>
+          <div class="activity-list">
+            ${events.length ? events.map((event) => {
+              const isUnread = new Date(event.at).getTime() > activitySeenAt;
+              return `<button class="activity-item" type="button" data-activity-challenge="${esc(event.challengeId)}">
+                <span class="activity-dot ${isUnread ? 'unread' : 'read'}"></span>
+                <span class="activity-icon">${event.icon}</span>
+                <span class="activity-copy"><b>${esc(event.titleText)}</b><span>${esc(event.detail)}</span><small>${esc(event.subject)} · ${esc(formatActivityDate(event.at))}</small></span>
+              </button>`;
+            }).join('') : '<div class="activity-empty">Aucune activité pour le moment.</div>'}
+          </div>
+          <button class="activity-history" id="activity-history" type="button">Voir tous les défis →</button>
+        </section>` : ''}
+    </div>`;
+}
+
+
 
 const VAPID_PUBLIC_KEY = 'BDg5BS30pH_GBXvu7_pIxmOR3GucGKj5cfVVmqw70j7Vo8ZuSgP_WOvuMLGpNIZ1DAGLIUrVC5stYD3Xv0cC8mE';
 async function enablePushNotifications() {
@@ -431,11 +505,12 @@ function render() {
   if (passwordRecovery) { renderPasswordRecovery(); return; }
   if (!user || !profile) { renderAuth(); return; }
   if (!profile.verified && !['admin','superadmin'].includes(profile.role)) { renderPending(); return; }
+  if (!activityOpen) readActivitySeenAt();
   const isAdmin = ['admin','superadmin'].includes(profile.role);
   const tabs = [['defis','Défis'],['historique','Tous les défis'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
-    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="push-enable" title="Activer les notifications">🔔 Notifications</button><button class="ghost" id="profile-btn">${esc(profile.username)}${verifiedBadge(profile)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
+    <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="push-enable" title="Activer les notifications push">Activer push</button>${renderActivityMenu()}<button class="ghost" id="profile-btn">${esc(profile.username)}${verifiedBadge(profile)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
     <main>
       <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE FUTURS POLYTECHNICIENS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Deux cerveaux (plus ou moins frais), une matière et un objet en jeu. Que le meilleur survive au prochain DS.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
       <section class="subject-row"><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
@@ -449,6 +524,16 @@ function render() {
   $('#logout').addEventListener('click', async () => { await supabase.auth.signOut(); user = null; profile = null; tab = 'defis'; render(); });
   $('#profile-btn').addEventListener('click', editProfile);
   $('#push-enable')?.addEventListener('click', enablePushNotifications);
+  $('#activity-toggle')?.addEventListener('click', () => {
+    activityOpen = !activityOpen;
+    if (activityOpen) markActivitiesSeen();
+    render();
+  });
+  $('#activity-close')?.addEventListener('click', () => { activityOpen = false; render(); });
+  $('#activity-history')?.addEventListener('click', () => { activityOpen = false; tab = 'historique'; render(); });
+  document.querySelectorAll('[data-activity-challenge]').forEach((button) => button.addEventListener('click', () => {
+    activityOpen = false; tab = 'historique'; render();
+  }));
   $('#avatar-trigger')?.addEventListener('click', () => $('#avatar-upload')?.click());
   $('#avatar-upload')?.addEventListener('change', uploadAvatar);
   $('#create-challenge')?.addEventListener('submit', createChallenge);
