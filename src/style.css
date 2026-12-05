@@ -210,3 +210,26 @@ html,body{overscroll-behavior-y:contain}
 .pull-refresh-icon{display:inline-block;font-size:17px;line-height:1}
 #sup5-pull-indicator.pull-loading .pull-refresh-icon{animation:sup5-refresh-spin .8s linear infinite}
 @media(min-width:761px){#sup5-pull-indicator{display:none}}
+
+
+/* Menu d'activités SUP-5 */
+.activity-wrap{position:relative;display:flex;align-items:center}
+.activity-bell{position:relative;display:grid;place-items:center;width:39px;height:39px;border:1px solid #536a9d;border-radius:11px;background:linear-gradient(135deg,#26385e,#1b2946);color:#eaf0ff;cursor:pointer;font-size:17px;flex-shrink:0}
+.activity-bell:hover{border-color:#a9b8ff;background:#304574}
+.activity-bell-icon{font-size:17px}
+.activity-count{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border:2px solid #0b1020;border-radius:20px;background:#ed4b61;color:#fff;font:800 9px 'DM Sans';box-shadow:0 0 0 3px #ed4b6125}
+.activity-popover{position:absolute;z-index:1000;top:calc(100% + 12px);right:0;width:min(370px,calc(100vw - 28px));max-height:min(520px,calc(100vh - 110px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #52699e88;border-radius:15px;background:#111b30;box-shadow:0 18px 55px #0009;backdrop-filter:blur(18px)}
+.activity-heading{display:flex;align-items:center;justify-content:space-between;padding:16px 17px;border-bottom:1px solid #ffffff13}
+.activity-heading>div{display:grid;gap:4px}.activity-heading b{font:700 14px Manrope,sans-serif;color:#f2f5ff}.activity-heading small{font-size:10px;color:#8f9fbe}
+.activity-heading button{width:28px;height:28px;border:0;border-radius:8px;background:#ffffff0d;color:#b9c7e4;font-size:21px;cursor:pointer}
+.activity-list{overflow:auto;padding:5px 8px;overscroll-behavior:contain}
+.activity-item{display:flex;align-items:flex-start;gap:10px;width:100%;padding:12px 9px;border:0;border-bottom:1px solid #ffffff0d;background:transparent;text-align:left;cursor:pointer;color:inherit}
+.activity-item:hover{background:#ffffff09}
+.activity-dot{width:8px;height:8px;flex:0 0 8px;margin-top:5px;border-radius:50%}
+.activity-dot.unread{background:#f04459;box-shadow:0 0 0 4px #f0445920}
+.activity-dot.read{background:#35b889;box-shadow:0 0 0 4px #35b88920}
+.activity-icon{font-size:17px;line-height:1.2}
+.activity-copy{display:grid;gap:4px;min-width:0}.activity-copy b{font:700 11px 'DM Sans';color:#edf2ff}.activity-copy>span{font-size:11px;line-height:1.4;color:#bdc9e2}.activity-copy small{font-size:9px;color:#8192b4}
+.activity-empty{padding:30px 12px;text-align:center;color:#8c9bbb;font-size:12px}
+.activity-history{margin:0 10px 10px;padding:11px;border:1px solid #566da5;border-radius:9px;background:#26385e;color:#dce6ff;font:700 11px 'DM Sans';cursor:pointer}
+@media(max-width:760px){.activity-bell{width:33px;height:33px;border-radius:9px;font-size:15px}.activity-popover{position:fixed;top:74px;right:10px;width:min(370px,calc(100vw - 20px));max-height:calc(100vh - 90px)}.topbar .user-area{gap:5px}.topbar .user-area>.ghost{font-size:9px;padding:7px 6px}}
