@@ -692,8 +692,10 @@ async function settleChallenge(winnerId, challengeId) {
   if (!window.confirm(`Confirmer le résultat ?\n\n🏆 Gagnant : ${winnerName}\n😬 Perdant : ${loserName}\n🎁 Objet à remettre : ${challenge.stake_item}\n\nLe défi sera définitivement clôturé.`)) return;
   const { error } = await supabase.rpc('settle_challenge', {p_challenge_id:challengeId,p_winner_id:winnerId});
   if (error) return notify('❌ Le résultat n’a pas pu être enregistré : ' + error.message);
-  const otherPlayerId = winnerId === challenge.challenger_id ? challenge.opponent_id : challenge.challenger_id;
-  await sendPushNotification(otherPlayerId, challengeId, 'challenge_result');
+  await Promise.all([
+    sendPushNotification(challenge.challenger_id, challengeId, 'challenge_result'),
+    sendPushNotification(challenge.opponent_id, challengeId, 'challenge_result')
+  ]);
   await loadData();
   if (winnerId === user.id) {
     notify(`🏆 Bravo, tu as gagné ! ${loserName} doit te remettre : ${challenge.stake_item}.`);
