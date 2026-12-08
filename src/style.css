@@ -245,3 +245,19 @@ html,body{overscroll-behavior-y:contain}
 .challenge-like.liked{border-color:#e66a83;background:#49283a;color:#ffdce4}
 .challenge-like.liked>span{color:#ff718f}
 .challenge-like:disabled{opacity:.6;cursor:wait}
+
+
+/* Menu et historique des résultats */
+.results-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 22px}
+.results-stat{display:flex;flex-direction:column;align-items:center;gap:5px;padding:15px 8px;border:1px solid #ffffff16;border-radius:13px;background:#ffffff08;text-align:center}
+.results-stat>span{font-size:19px}.results-stat>b{font:800 23px Manrope,sans-serif;color:#f2f5ff}.results-stat>small{font-size:10px;color:#9eacc9}
+.results-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.result-card{min-width:0;padding:16px;border:1px solid #ffffff18;border-radius:14px;background:#111d35}
+.result-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.result-card-top>small{font-size:10px;color:#91a0bf}
+.result-card h3{margin:13px 0;font:700 15px Manrope,sans-serif;color:#f3f6ff}
+.result-versus{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:9px}
+.result-player{display:flex;align-items:center;gap:8px;min-width:0}.result-player>span:last-child{display:grid;gap:4px;min-width:0}.result-player b{font-size:11px;color:#dce5f8;overflow-wrap:anywhere}.result-player small{font-size:10px;color:#899abb}.result-player.winner b{color:#8ee0bb}.result-player.winner small{color:#70d5a5}
+.result-separator{font-size:10px;font-weight:800;color:#7182a6}
+.result-stake{margin-top:14px;padding-top:11px;border-top:1px solid #ffffff12;font-size:11px;color:#9caccb}.result-stake b{color:#e5ebfa}
+.my-result{margin-top:10px;padding:8px 10px;border-radius:8px;font-size:11px;font-weight:700}.my-result.win{background:#1b493b;color:#8ee0bb}.my-result.loss{background:#492b39;color:#ffb1c0}
+@media(max-width:650px){.results-summary{gap:7px}.results-stat{padding:12px 5px}.results-stat>b{font-size:20px}.results-stat>small{font-size:9px}.results-list{grid-template-columns:1fr}.result-card{padding:14px}}
