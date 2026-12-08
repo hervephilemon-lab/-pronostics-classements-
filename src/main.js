@@ -511,7 +511,7 @@ function render() {
   if (!profile.verified && !['admin','superadmin'].includes(profile.role)) { renderPending(); return; }
   if (!activityOpen) readActivitySeenAt();
   const isAdmin = ['admin','superadmin'].includes(profile.role);
-  const tabs = [['defis','Défis'],['historique','Tous les défis'],['classement-general','Classement']];
+  const tabs = [['defis','Défis'],['historique','Tous les défis'],['resultats','Résultats'],['classement-general','Classement']];
   if (isAdmin) tabs.push(['admin','Administration']);
   $('#app').innerHTML = `
     <header class="topbar"><a class="brand" href="#"><span class="brand-mark">SUP-5</span><span><b>SUP-5</b></span></a><div class="user-area"><button class="profile-avatar-upload" id="avatar-trigger" type="button" title="Ajouter ou changer ma photo de profil" aria-label="Ajouter ou changer ma photo de profil">${profile.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="Photo de profil">` : `<span class="avatar-placeholder">📷</span>`}<span class="avatar-camera">📷</span></button><input id="avatar-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="ghost" id="push-enable" title="Activer les notifications push">Activer push</button>${renderActivityMenu()}<button class="ghost" id="profile-btn">${esc(profile.username)}${verifiedBadge(profile)}</button><button class="ghost" id="logout">Déconnexion</button></div></header>
@@ -519,7 +519,7 @@ function render() {
       <section class="hero"><div class="eyebrow">LE JEU DES DÉFIS ENTRE FUTURS POLYTECHNICIENS</div><h1>À toi de <span>jouer&nbsp;!</span></h1><p>Deux cerveaux (plus ou moins frais), une matière et un objet en jeu. Que le meilleur survive au prochain DS.</p><div class="demo-note">SUP-5 · UN DÉFI, DEUX JOUEURS</div></section>
       <section class="subject-row"><div class="tabs">${tabs.map(([id,label]) => `<button data-tab="${id}" class="${tab===id?'active':''}">${label}</button>`).join('')}</div></section>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
-      ${tab==='defis' ? renderChallenges() : tab==='historique' ? renderMyChallenges() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
+      ${tab==='defis' ? renderChallenges() : tab==='historique' ? renderMyChallenges() : tab==='resultats' ? renderResults() : tab==='classement-general' ? renderLeaderboard() : renderAdmin()}
       <footer><span>SUP-5</span><span>2026-2027</span></footer>
     </main>`;
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
@@ -618,6 +618,46 @@ function renderMyChallenges() {
   const all = sortChallenges(challenges, allChallengeSort);
   return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">HISTORIQUE GLOBAL</div><h2>Tous les défis</h2></div><div class="challenge-list-tools">${sortControl('all-challenge-sort', allChallengeSort)}<span class="tag">${all.length} défi(s)</span></div></div>
     <div class="challenge-list">${all.length ? renderChallengeCollection(all, allChallengeSort) : '<div class="empty">Aucun défi n’a encore été créé.</div>'}</div>
+  </section>`;
+}
+
+function renderResults() {
+  const settled = challenges
+    .filter((c) => c.status === 'settled')
+    .sort((a, b) => new Date(b.settled_at || b.created_at || 0) - new Date(a.settled_at || a.created_at || 0));
+  const wins = settled.filter((c) => c.winner_id === user.id).length;
+  const losses = settled.filter((c) => c.winner_id && c.winner_id !== user.id && (c.challenger_id === user.id || c.opponent_id === user.id)).length;
+  return `<section class="panel wide-panel results-panel">
+    <div class="panel-head"><div><div class="section-label">BILAN DES DÉFIS</div><h2>Résultats</h2></div><span class="tag">${settled.length} résultat(s)</span></div>
+    <div class="results-summary">
+      <div class="results-stat"><span>🏆</span><b>${wins}</b><small>Mes victoires</small></div>
+      <div class="results-stat"><span>📉</span><b>${losses}</b><small>Mes défaites</small></div>
+      <div class="results-stat"><span>⚔️</span><b>${settled.length}</b><small>Défis terminés</small></div>
+    </div>
+    <div class="results-list">
+      ${settled.length ? settled.map((c) => {
+        const winner = c.winner_id === c.challenger_id ? c.challenger : c.opponent;
+        const loser = c.winner_id === c.challenger_id ? c.opponent : c.challenger;
+        const winnerName = winner?.username || (c.winner_id === c.challenger_id ? 'Challenger' : 'Adversaire');
+        const loserName = loser?.username || (c.winner_id === c.challenger_id ? 'Adversaire' : 'Challenger');
+        const dateValue = c.settled_at || c.created_at;
+        const resultDate = dateValue && !Number.isNaN(new Date(dateValue).getTime())
+          ? new Date(dateValue).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
+          : 'Date inconnue';
+        const myResult = c.winner_id === user.id ? 'win' : (c.challenger_id === user.id || c.opponent_id === user.id) ? 'loss' : '';
+        return `<article class="result-card">
+          <div class="result-card-top"><span class="tag">${esc(c.subjects?.name || 'Matière')}</span><small>${esc(resultDate)}</small></div>
+          <h3>${esc(c.title || 'Défi')}</h3>
+          <div class="result-versus">
+            <div class="result-player winner">${avatar(winner)}<span><b>${esc(winnerName)}${verifiedBadge(winner)}</b><small>🏆 Gagnant</small></span></div>
+            <span class="result-separator">VS</span>
+            <div class="result-player">${avatar(loser)}<span><b>${esc(loserName)}${verifiedBadge(loser)}</b><small>Perdant</small></span></div>
+          </div>
+          <div class="result-stake">🎁 Mise : <b>${esc(c.stake_item || 'Non précisée')}</b></div>
+          ${myResult ? `<div class="my-result ${myResult}">${myResult === 'win' ? 'Tu as remporté ce défi !' : 'Défi perdu'}</div>` : ''}
+        </article>`;
+      }).join('') : '<div class="empty">Aucun résultat pour le moment. Les défis apparaîtront ici une fois clôturés.</div>'}
+    </div>
   </section>`;
 }
 
