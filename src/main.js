@@ -575,7 +575,7 @@ function challengeCard(c, adminMode=false) {
   const admin = adminMode && c.status === 'accepted'
     ? `<div class="admin-winner"><span>Choisir le gagnant :</span><button class="small-btn" data-winner="${c.challenger_id}" data-challenge="${c.id}">${esc(challenger)}</button><button class="small-btn" data-winner="${c.opponent_id}" data-challenge="${c.id}">${esc(opponent)}</button></div>`
     : '';
-  const deleteAction = adminMode && profile.role === 'superadmin'
+  const deleteAction = adminMode && ['admin','superadmin'].includes(profile.role)
     ? `<button class="danger-btn" type="button" data-delete-challenge="${c.id}">Supprimer ce défi</button>`
     : '';
   const likes = challengeLikes.filter((like) => like.challenge_id === c.id);
@@ -615,7 +615,7 @@ function renderChallenges() {
 }
 
 function renderMyChallenges() {
-  const all = sortChallenges(challenges, allChallengeSort);
+  const all = sortChallenges(challenges.filter((c) => ['pending','accepted'].includes(c.status)), allChallengeSort);
   return `<section class="panel wide-panel"><div class="panel-head"><div><div class="section-label">HISTORIQUE GLOBAL</div><h2>Tous les défis</h2></div><div class="challenge-list-tools">${sortControl('all-challenge-sort', allChallengeSort)}<span class="tag">${all.length} défi(s)</span></div></div>
     <div class="challenge-list">${all.length ? renderChallengeCollection(all, allChallengeSort) : '<div class="empty">Aucun défi n’a encore été créé.</div>'}</div>
   </section>`;
